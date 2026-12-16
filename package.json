@@ -1,0 +1,30 @@
+{
+  "name": "the-swing",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "preview:test": "npm run build && vite preview --host 127.0.0.1 --base /Ai-assignment/",
+    "test": "node --test --test-isolation=none tests/*.test.js",
+    "test:browser": "playwright test",
+    "verify:model": "node scripts/verify-model.mjs"
+  },
+  "dependencies": {
+    "@teachablemachine/pose": "0.8.6",
+    "@tensorflow/tfjs": "1.3.1",
+    "@tensorflow-models/posenet": "2.2.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "vite": "8.4.4"
+  },
+  "overrides": {
+    "@tensorflow/tfjs-core": "1.3.1",
+    "@tensorflow/tfjs-converter": "1.3.1",
+    "node-fetch": "2.7.0"
+  }
+}

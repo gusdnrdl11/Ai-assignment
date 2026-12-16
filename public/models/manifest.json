@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "name": "THE SWING Pose",
+  "runtime": "teachable-machine-pose",
+  "directory": "models/v1.0/",
+  "poseNetModel": "models/posenet/mobilenet-075-stride16/model.json",
+  "preprocessing": {
+    "mirror": false,
+    "preserveAspect": true,
+    "padding": "#000000"
+  },
+  "labels": [
+    "non_swing",
+    "swing"
+  ],
+  "source": "my-pose-model",
+  "exportedAt": "2026-12-16T12:31:19.532Z",
+  "hashes": {
+    "model.json": "1ef2570db0fb7a8cc169fc5ffd19c4640751df1a6a717a5d7b7d11db3026e49a",
+    "metadata.json": "af297ff297ecd39367cd855a79ffd211ed1e4f03da71b4b72302a65aa946aaf7",
+    "weights.bin": "41492e929ab1766d81478d863fbaa2a66936d2a71d5988ee7fbfb2291e5b0c16"
+  }
+}

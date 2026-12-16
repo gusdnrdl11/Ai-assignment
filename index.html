@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102c30" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="description" content="웹캠으로 움직이고, 조준하고, 스윙하는 3D 야구 타격 게임 THE SWING" />
+    <title>THE SWING</title>
+  </head>
+  <body>
+    <main id="game" aria-label="THE SWING 야구 타격 게임">
+      <div id="stadium"></div>
+      <header class="masthead"><div class="wordmark">THE <strong>SWING</strong><span class="brand-mark" aria-hidden="true"></span></div><span class="pause-hint"><kbd>ESC</kbd> 일시정지</span></header>
+      <section id="camera-panel" aria-label="웹캠 미리보기">
+        <div class="camera-frame"><video id="camera" autoplay muted playsinline></video><span class="camera-dot" aria-hidden="true"></span></div>
+        <div class="camera-controls"><span>카메라</span><div><button id="camera-smaller" type="button" aria-label="웹캠 표시 축소">−</button><button id="camera-larger" type="button" aria-label="웹캠 표시 확대">+</button></div></div>
+      </section>
+      <div id="strike-zone" aria-label="3행 3열 타격존"><i></i><i></i><i></i><i></i></div>
+      <div id="pause-overlay" hidden><span class="pause-symbol" aria-hidden="true">Ⅱ</span><p>ESC로 계속</p></div>
+      <section id="status-overlay" aria-live="polite"><div class="status-content"><span class="eyebrow">THE SWING</span><h1 id="status-title">경기장을 준비하고 있어요</h1><p id="status-detail">카메라 연결을 허용해 주세요.</p><button id="retry" type="button" hidden>다시 연결</button><span id="loading-mark" class="loading-mark" aria-hidden="true"></span></div></section>
+      <div id="dev-label" hidden>개발 모드 · 마우스 / 방향키 조준 · Enter / 클릭 스윙</div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

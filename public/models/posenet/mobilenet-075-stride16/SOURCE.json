@@ -1,0 +1,10 @@
+{
+  "url": "https://storage.googleapis.com/tfjs-models/savedmodel/posenet/mobilenet/float/075/model-stride16.json",
+  "license": "Apache-2.0",
+  "source": "https://github.com/tensorflow/tfjs-models/tree/master/posenet",
+  "hashes": {
+    "model.json": "dd63bf2d3b983e8c80020749f135164beda00a33374c8a7be230b9598f24f798",
+    "group1-shard1of2.bin": "ce6afc62f89782d43139fab76c641b281a82dee2cd2759aa036c4b28aea16439",
+    "group1-shard2of2.bin": "2a35b8cfb86eb50928931e03dc30c0972fdd375f148b177ee40676b81a17692d"
+  }
+}

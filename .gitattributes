@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# SHA256 in the model manifest describes exact supplied/downloaded bytes.
+public/models/** -text
+*.bin binary
+*.jpg binary
+*.png binary

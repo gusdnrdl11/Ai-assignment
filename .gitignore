@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.npm-cache/
+.playwright/
+test-results/
+playwright-report/
+.env
+.env.*
+*.log
+*.zip
+Baseball Swing Hitting.v9i.coco/
+THE_SWING_pose_training_cropped/
+my-pose-model/
+tools/gh/
+.git-credentials
+.model-test-*/
+

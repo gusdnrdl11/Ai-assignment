@@ -1,0 +1,37 @@
+{
+  "game": {
+    "firstDelay": 1,
+    "nextDelay": 1.5,
+    "windupDuration": 1.1,
+    "recoveryDuration": 0.65,
+    "missTravelDuration": 0.65,
+    "hitDuration": 2.4,
+    "hitWindow": 0.15,
+    "collisionRadius": 0.15,
+    "perfectWindow": 0.06,
+    "perfectRadius": 0.0666666667,
+    "inferenceGrace": 0.2,
+    "aimMaxAge": 0.25,
+    "pitchDurations": { "fastball": 0.85, "curve": 1.2, "slider": 1, "changeup": 1.4 }
+  },
+  "input": {
+    "jointConfidence": 0.5,
+    "emaAlpha": 0.35,
+    "sensitivityX": 0.5,
+    "sensitivityY": 0.5,
+    "aimMaxAge": 0.25,
+    "mirror": true,
+    "keyboardSpeed": 0.6
+  },
+  "ai": {
+    "manifest": "models/manifest.json",
+    "swingThreshold": 0.85,
+    "releaseThreshold": 0.8,
+    "releaseFrames": 2,
+    "cooldown": 0.25,
+    "classes": { "swing": "swing", "nonSwing": "non_swing" },
+    "inputSize": 400,
+    "maxFps": 15,
+    "inferenceTimeout": 8
+  }
+}
