@@ -24,11 +24,11 @@ function fixture() {
   engine.setReady(true);
   engine.tick(config.game.firstDelay + config.game.windupDuration);
   const advance = time => engine.tick(time - engine.time);
-  const deliver = (frameTime, { active = false, coordinates = pose(), latency = 0 } = {}) => {
+  const deliver = (frameTime, { active = false, coordinates = pose(), latency = 0, probabilities } = {}) => {
     advance(frameTime);
-    const frame = { frameTime, pitchId: engine.pitch?.id };
+    const frame = { frameTime, pitchId: engine.pitch?.id, inputEpoch: engine.inputEpoch };
     engine.tick(latency);
-    return motion.process({ pose: coordinates, swing: active ? 0.97 : 0.03, nonSwing: active ? 0.03 : 0.97 }, frame);
+    return motion.process({ pose: coordinates, swing: active ? 0.97 : 0.03, nonSwing: active ? 0.03 : 0.97, ...probabilities }, frame);
   };
   return { engine, motion, received, advance, deliver, arrival: engine.pitch.arrivalTime };
 }
@@ -46,15 +46,20 @@ test('T-04/T-10 controller preserves pre-swing aim and uses captured time despit
   assert.deepEqual(received[0].aim, before);
   assert.deepEqual(motion.aim.snapshot(), before);
   assert.equal(received[0].pitchId, engine.pitch.id);
+  assert.equal(received[0].inputEpoch, engine.inputEpoch);
   assert.equal(result.frameTime, arrival);
   assert.ok(Math.abs(result.resultTime - (arrival + 0.12)) < 1e-10);
   assert.equal(result.timeError, 0);
+  assert.equal(motion.lastDiagnostic.eventEmitted, true);
+  assert.equal(motion.lastDiagnostic.hitAccepted, true);
+  assert.equal(motion.lastDiagnostic.hitReason, 'contact');
+  assert.ok(Math.abs(motion.lastDiagnostic.aimAgeMs - 80) < 1e-7);
 });
 
 test('T-11 current swing cannot use a calibrated aim older than the configured validity window', () => {
   const { engine, deliver, arrival, received } = fixture();
-  deliver(arrival - 0.5);
-  deliver(arrival - 0.4);
+  deliver(arrival - config.game.aimMaxAge - 0.18);
+  deliver(arrival - config.game.aimMaxAge - 0.1);
   const result = deliver(arrival, { active: true });
   assert.equal(received.length, 1);
   assert.equal(result.accepted, false);
@@ -62,19 +67,79 @@ test('T-11 current swing cannot use a calibrated aim older than the configured v
   assert.equal(engine.pitch.status, 'PENDING');
 });
 
-test('T-11 invalid current joints create no swing and do not extend aim validity', () => {
-  const { engine, motion, deliver, arrival, received, advance } = fixture();
+test('a confident swing with a hidden current wrist uses fresh pre-swing aim', () => {
+  const { engine, motion, deliver, arrival, received } = fixture();
   deliver(arrival - 0.16);
   deliver(arrival - 0.08);
   const before = motion.aim.snapshot();
   const hiddenWrist = pose();
   hiddenWrist.keypoints.find(point => point.part === 'rightWrist').score = 0.1;
-  assert.equal(deliver(arrival, { active: true, coordinates: hiddenWrist }), null);
-  assert.equal(received.length, 0);
+  assert.equal(deliver(arrival, { active: true, coordinates: hiddenWrist }).accepted, true);
+  assert.equal(received.length, 1);
+  assert.deepEqual(motion.aim.snapshot(), before);
+  assert.equal(engine.pitch.status, 'HIT');
+  assert.equal(motion.lastDiagnostic.classifierValid, true);
+  assert.equal(motion.lastDiagnostic.upperBodyTracked, false);
+  assert.equal(motion.lastDiagnostic.aimUpdated, false);
+  assert.equal(motion.lastDiagnostic.gateReason, 'triggered');
+});
+
+test('initial confident swing emits an event but missing pre-swing aim cannot hit', () => {
+  const { engine, motion, deliver, arrival, received } = fixture();
+  const outcome = deliver(arrival, { active: true });
+  assert.equal(received.length, 1);
+  assert.equal(outcome.accepted, false);
+  assert.equal(outcome.reason, 'invalid-aim');
+  assert.equal(engine.pitch.status, 'PENDING');
+  assert.equal(motion.aim.reference, null);
+  assert.equal(motion.lastDiagnostic.eventEmitted, true);
+  assert.equal(motion.lastDiagnostic.aimAgeMs, null);
+  assert.equal(motion.lastDiagnostic.hitReason, 'invalid-aim');
+});
+
+test('uncertain classifier scores update valid upper-body aim without lower-body joints', () => {
+  const { motion, deliver, arrival } = fixture();
+  const probabilities = { swing: 0.6, nonSwing: 0.4 };
+  deliver(arrival - 0.16, { probabilities });
+  assert.notEqual(motion.aim.reference, null);
+  assert.equal(motion.lastDiagnostic.upperBodyTracked, true);
+  assert.equal(motion.lastDiagnostic.aimUpdated, true);
+  const before = motion.aim.snapshot();
+  deliver(arrival - 0.08, { probabilities, coordinates: pose(-0.04) });
+  assert.ok(motion.aim.snapshot().x > before.x);
+  assert.equal(motion.aim.snapshot().time, arrival - 0.08);
+  assert.equal(motion.lastDiagnostic.aimAgeMs, 0);
+});
+
+test('tracking loss cannot refresh expired aim even when classifier confidence remains valid', () => {
+  const { engine, motion, deliver, arrival, received } = fixture();
+  deliver(arrival - config.game.aimMaxAge - 0.1);
+  const before = motion.aim.snapshot();
+  const hiddenWrist = pose();
+  hiddenWrist.keypoints.find(point => point.part === 'rightWrist').score = 0.1;
+  deliver(arrival - 0.08, { coordinates: hiddenWrist });
+  assert.equal(motion.lastDiagnostic.aimUpdated, false);
+  const outcome = deliver(arrival, { active: true, coordinates: hiddenWrist });
+  assert.equal(received.length, 1);
+  assert.equal(outcome.reason, 'stale-aim');
   assert.deepEqual(motion.aim.snapshot(), before);
   assert.equal(engine.pitch.status, 'PENDING');
-  advance(arrival + config.game.hitWindow + config.game.inferenceGrace + 0.001);
-  assert.equal(engine.pitch.status, 'MISS');
+});
+
+test('missing classifier output cannot calibrate aim or release a held swing', () => {
+  const { motion, deliver, arrival, received } = fixture();
+  deliver(arrival - 0.16);
+  deliver(arrival - 0.08);
+  deliver(arrival, { active: true });
+  const before = motion.aim.snapshot();
+  deliver(arrival + 0.08, { probabilities: { swing: 0, nonSwing: 0 }, coordinates: pose(-0.1) });
+  deliver(arrival + 0.16, { probabilities: { swing: 0, nonSwing: 0 }, coordinates: pose(-0.1) });
+  assert.equal(motion.lastDiagnostic.classifierValid, false);
+  assert.equal(motion.lastDiagnostic.gateReason, 'invalid-classifier');
+  assert.deepEqual(motion.aim.snapshot(), before);
+  assert.equal(motion.gate.latched, true);
+  deliver(arrival + 0.4, { active: true });
+  assert.equal(received.length, 1);
 });
 
 test('T-08 held swing cannot hit the same pitch twice or become a new event on the next pitch', () => {
@@ -100,7 +165,8 @@ test('T-12 old swing and non-swing results cannot change input state after the g
   deliver(arrival - 0.16);
   deliver(arrival - 0.08);
   const captured = { frameTime: arrival, pitchId: engine.pitch.id };
-  advance(arrival + config.game.missTravelDuration + config.game.recoveryDuration + config.game.nextDelay + config.game.windupDuration + 0.01);
+  advance(arrival + config.game.hitWindow + config.game.inferenceGrace + 0.01);
+  advance(engine.phaseEnd + config.game.recoveryDuration + config.game.nextDelay + config.game.windupDuration);
   assert.notEqual(engine.pitch.id, captured.pitchId);
   const beforeAim = motion.aim.snapshot();
   const beforeReference = { ...motion.aim.reference };
@@ -111,6 +177,7 @@ test('T-12 old swing and non-swing results cannot change input state after the g
     assert.deepEqual(motion.aim.snapshot(), beforeAim);
     assert.deepEqual(motion.aim.reference, beforeReference);
     assert.deepEqual({ ...motion.gate }, beforeGate);
+    assert.equal(motion.lastDiagnostic.dropReason, 'wrong-pitch');
   }
   assert.equal(received.length, 0);
   assert.equal(engine.pitch.status, 'PENDING');
@@ -119,6 +186,40 @@ test('T-12 old swing and non-swing results cannot change input state after the g
   assert.equal(deliver(nextArrival, { active: true }).accepted, true);
   assert.equal(received.length, 1);
   assert.equal(received[0].pitchId, engine.pitch.id);
+});
+
+test('paused and previous-epoch results cannot mutate aim or gate, and held swing stays blocked after resume', () => {
+  const { engine, motion, deliver, arrival, advance, received } = fixture();
+  deliver(arrival - 0.16);
+  const captured = { frameTime: arrival - 0.08, pitchId: engine.pitch.id, inputEpoch: engine.inputEpoch };
+  advance(captured.frameTime);
+  engine.pause();
+  motion.reset();
+  const beforeAim = motion.aim.snapshot();
+  const beforeGate = { ...motion.gate };
+  const prediction = { pose: pose(-0.1), swing: 0.03, nonSwing: 0.97 };
+  motion.process(prediction, { ...captured, inputEpoch: engine.inputEpoch });
+  assert.equal(motion.lastDiagnostic.dropReason, 'paused');
+  assert.deepEqual(motion.aim.snapshot(), beforeAim);
+  assert.deepEqual({ ...motion.gate }, beforeGate);
+  engine.resume();
+  advance(arrival);
+  for (const active of [false, true]) {
+    motion.process({ ...prediction, swing: active ? 0.97 : 0.03, nonSwing: active ? 0.03 : 0.97 }, captured);
+    assert.equal(motion.lastDiagnostic.dropReason, 'stale-epoch');
+    assert.deepEqual(motion.aim.snapshot(), beforeAim);
+    assert.deepEqual({ ...motion.gate }, beforeGate);
+  }
+  motion.process(prediction, { ...captured, inputEpoch: engine.inputEpoch });
+  assert.equal(motion.lastDiagnostic.dropReason, 'pre-pause-frame');
+  assert.deepEqual({ ...motion.gate }, beforeGate);
+  assert.equal(deliver(arrival, { active: true }), null);
+  assert.equal(motion.lastDiagnostic.gateReason, 'held-swing');
+  deliver(arrival + 0.02);
+  deliver(arrival + 0.04);
+  assert.equal(deliver(arrival + 0.06, { active: true }).accepted, true);
+  assert.equal(received.length, 1);
+  assert.equal(received[0].inputEpoch, engine.inputEpoch);
 });
 
 test('matching frames without a pitch still calibrate aim before the first pitch', () => {

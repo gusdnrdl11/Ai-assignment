@@ -83,7 +83,7 @@ test('normal mode connects virtual camera without dev fallback; display zoom pre
   expect(after.settings).toEqual(before.settings);
 });
 
-test('ended camera pauses with retry and reconnect waits for valid non-swing before resuming', async ({ page }) => {
+test('ended camera pauses with retry and reconnect resumes without requiring a waiting posture', async ({ page }) => {
   await mockPose(page);
   await page.goto('/');
   await ready(page);
@@ -92,12 +92,10 @@ test('ended camera pauses with retry and reconnect waits for valid non-swing bef
   await expect(page.locator('#retry')).toBeVisible();
   await page.evaluate(() => { window.__poseLifecycle.allowNonSwing = false; });
   await page.locator('#retry').click();
-  await expect(page.locator('#status-title')).toContainText('다시 맞추');
+  await ready(page);
   const count = await page.evaluate(() => window.__poseLifecycle.predictions);
   await expect.poll(() => page.evaluate(() => window.__poseLifecycle.predictions)).toBeGreaterThan(count + 1);
-  await expect(page.locator('#status-overlay')).toBeVisible();
-  await page.evaluate(() => { window.__poseLifecycle.allowNonSwing = true; });
-  await ready(page);
+  await expect(page.locator('#status-overlay')).toBeHidden();
   await expect(page.locator('#pause-overlay')).toBeHidden();
 });
 

@@ -98,29 +98,55 @@ test('aim expiration, smoothing, clamping and reset preserve input boundaries', 
 const release = (gate, time, valid = true) => gate.update({ swing: 0.05, nonSwing: 0.95, valid, frameTime: time });
 const swing = (gate, time, valid = true) => gate.update({ swing: 0.95, nonSwing: 0.05, valid, frameTime: time });
 
-test('a stable initial non-swing is required; holding swing emits exactly one event', () => {
+test('an initial high classifier score emits once without a prepared non-swing posture', () => {
   const gate = new SwingGate();
-  assert.equal(swing(gate, 0).triggered, false);
-  assert.equal(release(gate, 0.1).nonSwing, false);
-  assert.equal(release(gate, 0.2).nonSwing, true);
-  assert.equal(swing(gate, 0.3).triggered, true);
-  for (let i = 4; i < 100; i++) assert.equal(swing(gate, i / 10).triggered, false);
+  const first = swing(gate, 0);
+  assert.equal(first.triggered, true);
+  assert.equal(first.canAim, false);
+  assert.equal(first.latched, true);
+  assert.equal(first.reason, 'triggered');
+  for (let i = 1; i < 100; i++) {
+    const held = swing(gate, i / 10);
+    assert.equal(held.triggered, false);
+    assert.equal(held.reason, 'held-swing');
+  }
 });
 
-test('tracking loss and uncertain probabilities never release a swing', () => {
+test('uncertain non-swing confidence permits aim before a swing without a preparation threshold', () => {
   const gate = new SwingGate();
-  release(gate, 0);
-  release(gate, 0.1);
-  swing(gate, 0.2);
-  release(gate, 0.3);
-  assert.equal(release(gate, 0.4, false).nonSwing, false);
-  assert.equal(release(gate, 0.5).armed, false);
-  gate.update({ swing: 0.5, nonSwing: 0.5, valid: true, frameTime: 0.6 });
-  assert.equal(release(gate, 0.7).armed, false);
-  assert.equal(swing(gate, 0.8).triggered, false);
-  release(gate, 0.9);
-  assert.equal(release(gate, 1).nonSwing, true);
-  assert.equal(swing(gate, 1.1).triggered, true);
+  const state = gate.update({ swing: 0.6, nonSwing: 0.4, valid: true, frameTime: 0 });
+  assert.equal(state.canAim, true);
+  assert.equal(state.nonSwing, state.canAim);
+  assert.equal(state.armed, true);
+  assert.equal(gate.update({ swing: 0.76, nonSwing: 0.24, valid: true, frameTime: 0.1 }).triggered, true);
+});
+
+test('falling swing probability releases a latch without high non-swing confidence', () => {
+  const gate = new SwingGate();
+  swing(gate, 0);
+  const low = time => gate.update({ swing: 0.45, nonSwing: 0.55, valid: true, frameTime: time });
+  assert.equal(low(0.3).canAim, false);
+  assert.equal(low(0.4).canAim, true);
+  assert.equal(swing(gate, 0.5).triggered, true);
+});
+
+test('invalid classifier vectors and intermediate scores never release a latched swing', () => {
+  for (const invalid of [
+    { swing: 0.05, nonSwing: 0.95, valid: false },
+    { swing: 0, nonSwing: 0, valid: true },
+    { swing: NaN, nonSwing: 1, valid: true },
+    { swing: 0.6, nonSwing: 0.4, valid: true },
+  ]) {
+    const gate = new SwingGate();
+    assert.equal(swing(gate, 0).triggered, true);
+    release(gate, 0.3);
+    assert.equal(gate.update({ ...invalid, frameTime: 0.4 }).canAim, false);
+    assert.equal(release(gate, 0.5).armed, false);
+    assert.equal(swing(gate, 0.6).triggered, false);
+    release(gate, 0.7);
+    assert.equal(release(gate, 0.8).armed, true);
+    assert.equal(swing(gate, 0.9).triggered, true);
+  }
 });
 
 test('both stable release and elapsed cooldown are needed to repeat a swing', () => {
@@ -139,14 +165,29 @@ test('both stable release and elapsed cooldown are needed to repeat a swing', ()
 
 test('duplicate and out-of-order frames cannot arm the gate or emit events', () => {
   const gate = new SwingGate();
-  release(gate, 1);
-  assert.equal(release(gate, 1).armed, false);
-  assert.equal(release(gate, 0.9).armed, false);
+  assert.equal(swing(gate, 1).triggered, true);
   release(gate, 1.1);
-  assert.equal(swing(gate, 1.2).triggered, true);
-  assert.equal(swing(gate, 1.2).triggered, false);
-  gate.reset();
+  assert.equal(release(gate, 1.1).reason, 'stale-frame');
+  assert.equal(release(gate, 0.9).armed, false);
+  assert.equal(gate.releaseCount, 1);
+  release(gate, 1.2);
+  assert.equal(swing(gate, 1.3).triggered, true);
   assert.equal(swing(gate, 1.3).triggered, false);
+});
+
+test('suspension requires release and preserves cooldown, including discarded high edges', () => {
+  const gate = new SwingGate();
+  assert.equal(swing(gate, 1).triggered, true);
+  gate.reset();
+  assert.equal(gate.lastSwingTime, 1);
+  assert.equal(swing(gate, 1.01).triggered, false);
+  release(gate, 1.02);
+  release(gate, 1.03);
+  assert.equal(swing(gate, 1.04).reason, 'cooldown');
+  assert.equal(swing(gate, 2).triggered, false);
+  release(gate, 2.1);
+  release(gate, 2.2);
+  assert.equal(swing(gate, 2.3).triggered, true);
 });
 
 test('motion controller snapshots pre-swing aim, captured pitch and input frame time', () => {

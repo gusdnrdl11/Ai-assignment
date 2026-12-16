@@ -1,0 +1,833 @@
+{
+  "kind": "supplied-training-image-diagnostic-not-accuracy-validation",
+  "environment": {
+    "browser": "159.0.4402.55",
+    "gpu": "ANGLE SwiftShader headless",
+    "timestamp": "2026-12-16T20:41:03.313Z",
+    "loadWarmupMs": 4613.10000000149,
+    "backend": "webgl",
+    "baselineTensors": 65
+  },
+  "results": [
+    {
+      "label": "non_swing",
+      "file": "-1-_jpg.rf.1528e4cdc1f0b93edb362d11dcdff81e.jpg",
+      "mode": "letterbox",
+      "width": 232,
+      "height": 636,
+      "swing": 1,
+      "nonSwing": 4.060906277914e-9,
+      "predictWallMs": 290.3999999985099,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.875839352607727,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.70114666223526,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.995559573173523,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9791110157966614,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-1-_jpg.rf.1528e4cdc1f0b93edb362d11dcdff81e.jpg",
+      "mode": "letterbox-mirror",
+      "width": 232,
+      "height": 636,
+      "swing": 1,
+      "nonSwing": 4.147777607488301e-12,
+      "predictWallMs": 311.30000000447035,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.5875430107116699,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.7712511420249939,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9567538499832153,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9981879591941833,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-1-_jpg.rf.1528e4cdc1f0b93edb362d11dcdff81e.jpg",
+      "mode": "center-crop",
+      "width": 232,
+      "height": 636,
+      "swing": 6.976514851930737e-12,
+      "nonSwing": 1,
+      "predictWallMs": 391.59999999403954,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.08314825594425201,
+          "inFrame": false
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.17456398904323578,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.2526514530181885,
+          "inFrame": false
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.23604153096675873,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-1-_jpg.rf.1528e4cdc1f0b93edb362d11dcdff81e.jpg",
+      "mode": "center-crop-mirror",
+      "width": 232,
+      "height": 636,
+      "swing": 5.501038913280354e-8,
+      "nonSwing": 1,
+      "predictWallMs": 295.40000000596046,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.6731008887290955,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.1287175714969635,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.3110242486000061,
+          "inFrame": false
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.014289908111095428,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-260-_jpg.rf.a029da527027e68568a5d7311152361a.jpg",
+      "mode": "letterbox",
+      "width": 245,
+      "height": 638,
+      "swing": 1,
+      "nonSwing": 4.598425675794715e-7,
+      "predictWallMs": 407.20000000298023,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.8698859810829163,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.8837383389472961,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9965576529502869,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9951621890068054,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-260-_jpg.rf.a029da527027e68568a5d7311152361a.jpg",
+      "mode": "letterbox-mirror",
+      "width": 245,
+      "height": 638,
+      "swing": 1,
+      "nonSwing": 3.331267635076074e-7,
+      "predictWallMs": 316.1000000014901,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.8464446067810059,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.6215468049049377,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9808262586593628,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9980828762054443,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-260-_jpg.rf.a029da527027e68568a5d7311152361a.jpg",
+      "mode": "center-crop",
+      "width": 245,
+      "height": 638,
+      "swing": 4.529844381540027e-13,
+      "nonSwing": 1,
+      "predictWallMs": 294.6000000014901,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.009335190989077091,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.2434042990207672,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9863693714141846,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.8891943693161011,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "-260-_jpg.rf.a029da527027e68568a5d7311152361a.jpg",
+      "mode": "center-crop-mirror",
+      "width": 245,
+      "height": 638,
+      "swing": 0.000003785312628679094,
+      "nonSwing": 0.9999961853027344,
+      "predictWallMs": 313,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.1191476583480835,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.058209504932165146,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.8612719774246216,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9954404830932617,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "frame_0201_jpg.rf.eaceff5b9b4e3dfd3d2c49cc88698982.jpg",
+      "mode": "letterbox",
+      "width": 354,
+      "height": 308,
+      "swing": 5.50521539466331e-9,
+      "nonSwing": 1,
+      "predictWallMs": 295.90000000596046,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.4921606779098511,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.9781897664070129,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9505786895751953,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9604035019874573,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "frame_0201_jpg.rf.eaceff5b9b4e3dfd3d2c49cc88698982.jpg",
+      "mode": "letterbox-mirror",
+      "width": 354,
+      "height": 308,
+      "swing": 1,
+      "nonSwing": 1.6186155193942398e-10,
+      "predictWallMs": 262,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.8998097777366638,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.7880508899688721,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9831224083900452,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9777441620826721,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "frame_0201_jpg.rf.eaceff5b9b4e3dfd3d2c49cc88698982.jpg",
+      "mode": "center-crop",
+      "width": 354,
+      "height": 308,
+      "swing": 1.1575828295917745e-7,
+      "nonSwing": 1,
+      "predictWallMs": 256.69999999552965,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.22996501624584198,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.9587266445159912,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.8766166567802429,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.895771324634552,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "non_swing",
+      "file": "frame_0201_jpg.rf.eaceff5b9b4e3dfd3d2c49cc88698982.jpg",
+      "mode": "center-crop-mirror",
+      "width": 354,
+      "height": 308,
+      "swing": 1,
+      "nonSwing": 2.6636767065050387e-14,
+      "predictWallMs": 259.1000000014901,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.9155207276344299,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.21169616281986237,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9786674380302429,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9283607006072998,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-183-_jpg.rf.fbb669e3fc3c915a0d9455502fc5d204.jpg",
+      "mode": "letterbox",
+      "width": 244,
+      "height": 541,
+      "swing": 1,
+      "nonSwing": 9.173646287052861e-10,
+      "predictWallMs": 276.1000000014901,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.48690512776374817,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.692194938659668,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9861292243003845,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9474707841873169,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-183-_jpg.rf.fbb669e3fc3c915a0d9455502fc5d204.jpg",
+      "mode": "letterbox-mirror",
+      "width": 244,
+      "height": 541,
+      "swing": 1,
+      "nonSwing": 3.750850186001742e-10,
+      "predictWallMs": 270.1000000014901,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.802262544631958,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.5901689529418945,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9689769744873047,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9915914535522461,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-183-_jpg.rf.fbb669e3fc3c915a0d9455502fc5d204.jpg",
+      "mode": "center-crop",
+      "width": 244,
+      "height": 541,
+      "swing": 1,
+      "nonSwing": 2.6180380207355613e-16,
+      "predictWallMs": 296.20000000298023,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.7023441791534424,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.06378726661205292,
+          "inFrame": false
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.10955361276865005,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.8562338948249817,
+          "inFrame": false
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-183-_jpg.rf.fbb669e3fc3c915a0d9455502fc5d204.jpg",
+      "mode": "center-crop-mirror",
+      "width": 244,
+      "height": 541,
+      "swing": 1,
+      "nonSwing": 2.719589220490093e-9,
+      "predictWallMs": 290,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.13581596314907074,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.6153716444969177,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.6742697954177856,
+          "inFrame": false
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9328703284263611,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-616-_jpg.rf.e1b6cce8491af2fb3e20405584c9d50e.jpg",
+      "mode": "letterbox",
+      "width": 285,
+      "height": 567,
+      "swing": 0.9999990463256836,
+      "nonSwing": 9.036372716764163e-7,
+      "predictWallMs": 300,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.9252350926399231,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.8847580552101135,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9937858581542969,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9969486594200134,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-616-_jpg.rf.e1b6cce8491af2fb3e20405584c9d50e.jpg",
+      "mode": "letterbox-mirror",
+      "width": 285,
+      "height": 567,
+      "swing": 0.9992773532867432,
+      "nonSwing": 0.0007228676695376635,
+      "predictWallMs": 288,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.8604037761688232,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.837635338306427,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9962324500083923,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9969256520271301,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-616-_jpg.rf.e1b6cce8491af2fb3e20405584c9d50e.jpg",
+      "mode": "center-crop",
+      "width": 285,
+      "height": 567,
+      "swing": 1,
+      "nonSwing": 2.7269421717296798e-17,
+      "predictWallMs": 323.70000000298023,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.8362202644348145,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.5748647451400757,
+          "inFrame": false
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9930221438407898,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.8481073975563049,
+          "inFrame": false
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "-616-_jpg.rf.e1b6cce8491af2fb3e20405584c9d50e.jpg",
+      "mode": "center-crop-mirror",
+      "width": 285,
+      "height": 567,
+      "swing": 0.995449423789978,
+      "nonSwing": 0.004550533834844828,
+      "predictWallMs": 276.3999999985099,
+      "keypoints": 17,
+      "baselineValidAim": false,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.44691261649131775,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.418885737657547,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.8645772337913513,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.37209582328796387,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "frame_0224_jpg.rf.961bb12e4db8604f1bae65bf45fff044.jpg",
+      "mode": "letterbox",
+      "width": 279,
+      "height": 308,
+      "swing": 1,
+      "nonSwing": 6.463284904023939e-15,
+      "predictWallMs": 269.8999999985099,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.9433902502059937,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.9243006706237793,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9862375259399414,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.986464262008667,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "frame_0224_jpg.rf.961bb12e4db8604f1bae65bf45fff044.jpg",
+      "mode": "letterbox-mirror",
+      "width": 279,
+      "height": 308,
+      "swing": 0.3009363114833832,
+      "nonSwing": 0.6990638375282288,
+      "predictWallMs": 283.69999999552965,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.9685056209564209,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.8138586282730103,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9870278835296631,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9868214726448059,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "frame_0224_jpg.rf.961bb12e4db8604f1bae65bf45fff044.jpg",
+      "mode": "center-crop",
+      "width": 279,
+      "height": 308,
+      "swing": 1,
+      "nonSwing": 2.163619138214614e-16,
+      "predictWallMs": 276.80000000447035,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.9350989460945129,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.9242309927940369,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9946491122245789,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9570439457893372,
+          "inFrame": true
+        }
+      ]
+    },
+    {
+      "label": "swing",
+      "file": "frame_0224_jpg.rf.961bb12e4db8604f1bae65bf45fff044.jpg",
+      "mode": "center-crop-mirror",
+      "width": 279,
+      "height": 308,
+      "swing": 0.38911688327789307,
+      "nonSwing": 0.6108831167221069,
+      "predictWallMs": 318.6000000014901,
+      "keypoints": 17,
+      "baselineValidAim": true,
+      "upperBodyScores": [
+        {
+          "part": "leftWrist",
+          "score": 0.9506699442863464,
+          "inFrame": true
+        },
+        {
+          "part": "rightWrist",
+          "score": 0.9131163358688354,
+          "inFrame": true
+        },
+        {
+          "part": "leftShoulder",
+          "score": 0.9765533804893494,
+          "inFrame": true
+        },
+        {
+          "part": "rightShoulder",
+          "score": 0.9876755475997925,
+          "inFrame": true
+        }
+      ]
+    }
+  ],
+  "cleanup": {
+    "afterPredictionsTensors": 65,
+    "afterDisposeTensors": 0
+  }
+}

@@ -1,10 +1,11 @@
 const clamp = value => Math.max(0, Math.min(1, value));
 
 export class DeveloperInput {
-  constructor(zone, engine, config) {
+  constructor(zone, engine, config, onEvent = () => {}) {
     this.zone = zone;
     this.engine = engine;
     this.config = config;
+    this.onEvent = onEvent;
     this.aim = { x: 0.5, y: 0.5, time: 0 };
     this.keys = new Set();
     this.sequence = 0;
@@ -20,10 +21,10 @@ export class DeveloperInput {
       if (/INPUT|BUTTON|SELECT|TEXTAREA/.test(event.target?.tagName)) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(event.code)) event.preventDefault();
       this.keys.add(event.code);
-      if (event.code === 'Enter' && !event.repeat) this.swing();
+      if (event.code === 'Enter' && !event.repeat) this.swing('enter');
     };
     this.up = event => this.keys.delete(event.code);
-    this.click = () => this.swing();
+    this.click = () => this.swing('pointer');
     zone.addEventListener('pointermove', this.move);
     zone.addEventListener('pointerdown', this.click);
     window.addEventListener('keydown', this.down);
@@ -38,11 +39,14 @@ export class DeveloperInput {
     this.aim.time = this.engine.time;
   }
 
-  swing() {
+  swing(source = 'development') {
     if (this.engine.state === 'PAUSED' || this.engine.time - this.lastSwing < this.config.ai.cooldown) return;
     this.lastSwing = this.engine.time;
     this.aim.time = this.engine.time;
-    this.engine.swing({ id: `dev-${++this.sequence}`, pitchId: this.engine.pitch?.id, frameTime: this.engine.time, resultTime: this.engine.time, aim: { ...this.aim } });
+    const event = { id: `dev-${++this.sequence}`, pitchId: this.engine.pitch?.id, frameTime: this.engine.time, resultTime: this.engine.time, inputEpoch: this.engine.inputEpoch, aim: { ...this.aim } };
+    const result = this.engine.swing(event);
+    this.onEvent({ source, swingId: event.id, pitchId: event.pitchId, frameTime: event.frameTime, eventEmitted: true, hitAccepted: result.accepted, hitReason: result.reason });
+    return result;
   }
 
   snapshot() { return { ...this.aim }; }

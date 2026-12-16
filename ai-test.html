@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#142628" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>THE SWING · AI 인식 테스트</title>
+  </head>
+  <body>
+    <main class="diagnostic">
+      <header class="page-header">
+        <div><span class="eyebrow">THE SWING / DIAGNOSTICS</span><h1>AI 인식 테스트</h1><p>모델의 분류 확률과 스윙 이벤트 변환을 따로 확인합니다.</p></div>
+        <a class="game-link" href="./">게임으로 돌아가기 <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <section class="panel" aria-labelledby="input-title">
+        <div class="section-heading"><h2 id="input-title">1. 입력 준비</h2><span id="source-state" class="badge">입력 대기</span></div>
+        <div class="actions">
+          <button id="load-model" type="button" disabled>모델 불러오기</button>
+          <button id="connect-camera" type="button" disabled>카메라 연결</button>
+          <button id="stop" class="secondary" type="button" disabled>입력·추론 중지</button>
+        </div>
+        <p id="status" role="status" aria-live="polite">설정을 불러오고 있습니다.</p>
+        <div class="image-controls"><label for="image-file">로컬 이미지 비교</label><input id="image-file" type="file" accept="image/*" /><button id="analyze-image" class="secondary" type="button" disabled>이미지 분석</button></div>
+        <p class="hint">모델은 카메라 권한 없이 불러올 수 있습니다. 이미지는 이 브라우저에서만 처리하며 업로드하지 않습니다.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="processing-title">
+        <div class="section-heading"><h2 id="processing-title">2. 전처리와 이벤트 기준 비교</h2><button id="reset-settings" class="text-button" type="button" disabled>게임 설정으로 복원</button></div>
+        <div class="settings">
+          <label>입력 영상 맞춤<select id="fit" disabled><option value="contain">contain · 전체 시야 / 비율 유지</option><option value="cover">cover · 중앙 자르기 / 팔 잘림 주의</option><option value="stretch">stretch · 전체 시야 / 비율 변형</option></select></label>
+          <label class="checkbox"><input id="mirror" type="checkbox" disabled /> AI 입력 좌우 반전</label>
+          <label>스윙 발생 확률<input id="swing-threshold" type="number" min="0.01" max="1" step="0.01" disabled /></label>
+          <label>해제: swing 확률 이하<input id="release-threshold" type="number" min="0" max="0.99" step="0.01" disabled /></label>
+          <label>연속 해제 프레임<input id="release-frames" type="number" min="1" step="1" disabled /></label>
+          <label>최소 쿨다운 (ms)<input id="cooldown" type="number" min="0" step="10" disabled /></label>
+        </div>
+        <p id="settings-state" class="hint">이 페이지의 변경은 게임 설정 파일에 저장되지 않습니다.</p>
+      </section>
+
+      <section class="previews" aria-label="원본과 모델 입력 비교">
+        <figure class="panel"><figcaption><strong>원본 입력</strong><span id="source-size">대기</span></figcaption><div class="preview-frame"><video id="raw-video" autoplay muted playsinline></video><img id="raw-image" alt="선택한 로컬 이미지" hidden /><span id="raw-placeholder" class="placeholder">카메라를 연결하거나 이미지를 선택하세요.</span></div><p class="hint">원본 미리보기는 좌우 반전하지 않습니다.</p></figure>
+        <figure class="panel"><figcaption><strong>실제 모델 입력</strong><span id="model-input-size">대기</span></figcaption><div class="preview-frame"><canvas id="model-input" aria-label="추론에 사용한 실제 입력 영상" hidden></canvas><span id="model-placeholder" class="placeholder">첫 추론 후 표시됩니다.</span></div><p id="preprocessing-state" class="hint">모델의 실제 전처리를 표시합니다.</p></figure>
+      </section>
+
+      <div class="results-grid">
+        <section class="panel" aria-labelledby="probabilities-title">
+          <div class="section-heading"><h2 id="probabilities-title">3. 모델 원시 확률</h2><span class="badge">정확도 수치 아님</span></div>
+          <div class="probability"><div><label for="swing-bar">swing</label><output id="swing-value">—</output></div><meter id="swing-bar" min="0" max="1" value="0"></meter></div>
+          <div class="probability"><div><label for="non-swing-bar">non_swing</label><output id="non-swing-value">—</output></div><meter id="non-swing-bar" min="0" max="1" value="0"></meter></div>
+          <dl class="gate-metrics"><div><dt>스윙 이벤트 수</dt><dd id="event-count">0</dd></div><div><dt>게이트 상태</dt><dd id="gate-state">대기</dd></div><div><dt>최근 처리 이유</dt><dd id="gate-reason">—</dd></div></dl>
+          <p class="hint">설정 또는 입력을 바꾸면 게이트와 이벤트 수를 초기화합니다. 정지 이미지는 한 프레임의 분류 비교용입니다.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="timing-title">
+          <h2 id="timing-title">추론 시간</h2>
+          <dl class="metrics"><div><dt>현재 전체 추론</dt><dd id="inference-time">—</dd></div><div><dt>Pose / 분류기</dt><dd id="stage-time">—</dd></div><div><dt>입력 프레임 간격</dt><dd id="frame-interval">—</dd></div><div><dt>최근 평균 / p95</dt><dd id="timing-stats">—</dd></div><div><dt>통계 표본 (최대 120)</dt><dd id="sample-count">0</dd></div></dl>
+          <h3>상반신 관절 신뢰도</h3>
+          <dl class="joint-metrics"><div><dt>왼쪽 어깨</dt><dd id="joint-leftShoulder">—</dd></div><div><dt>오른쪽 어깨</dt><dd id="joint-rightShoulder">—</dd></div><div><dt>왼쪽 손목</dt><dd id="joint-leftWrist">—</dd></div><div><dt>오른쪽 손목</dt><dd id="joint-rightWrist">—</dd></div></dl>
+          <p class="hint">다리 검출을 요구하지 않습니다. 관절 신뢰도와 클래스 확률은 서로 다른 값입니다.</p>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="model-title"><h2 id="model-title">현재 모델</h2><dl class="model-metrics"><div><dt>모델 / 버전</dt><dd id="model-version">준비 전</dd></div><div><dt>metadata 클래스 순서</dt><dd id="model-labels">—</dd></div><div><dt>분류기 경로</dt><dd id="model-path">—</dd></div><div><dt>PoseNet 경로</dt><dd id="pose-path">—</dd></div><div><dt>실행 백엔드</dt><dd id="backend">—</dd></div></dl></section>
+
+      <section class="interpretation" aria-labelledby="interpretation-title"><h2 id="interpretation-title">결과 읽는 법</h2><ol><li><strong>실제 스윙인데 swing 확률이 낮음:</strong> 원본과 모델 입력의 팔 잘림·반전·비율을 비교하고 같은 자세의 로컬 이미지와 확인하세요. 이 결과만으로 모델 정확도를 판단할 수는 없습니다.</li><li><strong>확률은 높은데 이벤트가 없음:</strong> 발생 기준, 해제 연속 프레임, 쿨다운과 최근 처리 이유를 확인하세요.</li><li><strong>이벤트는 있는데 게임에서 공이 맞지 않음:</strong> 게임은 입력 시각, 공의 타격 구간, 직전 조준 좌표의 유효성과 거리를 별도로 판정합니다. 이 페이지에는 투구·충돌 판정이 없습니다.</li></ol><p class="hint">브라우저 개발자 도구의 Console에서도 확률·처리 시간·이벤트 로그를 확인할 수 있습니다. 영상과 관절 좌표는 저장하거나 외부로 전송하지 않습니다.</p></section>
+    </main>
+    <script type="module" src="/src/ai-test.js"></script>
+  </body>
+</html>

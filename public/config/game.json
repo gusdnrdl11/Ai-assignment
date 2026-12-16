@@ -6,12 +6,12 @@
     "recoveryDuration": 0.65,
     "missTravelDuration": 0.65,
     "hitDuration": 2.4,
-    "hitWindow": 0.15,
-    "collisionRadius": 0.15,
+    "hitWindow": 0.2,
+    "collisionRadius": 0.17,
     "perfectWindow": 0.06,
     "perfectRadius": 0.0666666667,
-    "inferenceGrace": 0.2,
-    "aimMaxAge": 0.25,
+    "inferenceGrace": 0.6,
+    "aimMaxAge": 0.65,
     "pitchDurations": { "fastball": 0.85, "curve": 1.2, "slider": 1, "changeup": 1.4 }
   },
   "input": {
@@ -19,19 +19,21 @@
     "emaAlpha": 0.35,
     "sensitivityX": 0.5,
     "sensitivityY": 0.5,
-    "aimMaxAge": 0.25,
+    "aimMaxAge": 0.65,
     "mirror": true,
     "keyboardSpeed": 0.6
   },
   "ai": {
     "manifest": "models/manifest.json",
-    "swingThreshold": 0.85,
-    "releaseThreshold": 0.8,
+    "swingThreshold": 0.75,
+    "releaseThreshold": 0.45,
     "releaseFrames": 2,
     "cooldown": 0.25,
     "classes": { "swing": "swing", "nonSwing": "non_swing" },
     "inputSize": 400,
     "maxFps": 15,
-    "inferenceTimeout": 8
+    "inferenceTimeout": 8,
+    "preprocessing": { "fit": "contain", "mirror": false },
+    "diagnostics": { "enabled": true, "intervalMs": 500 }
   }
 }

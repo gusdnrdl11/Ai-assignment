@@ -3,11 +3,13 @@ import { loadConfig } from './config.js';
 import { GameEngine } from './game/engine.js';
 import { StadiumScene } from './render/scene.js';
 import { Camera } from './input/camera.js';
-import { MotionController, validPose } from './input/controller.js';
+import { MotionController } from './input/controller.js';
 import { DeveloperInput } from './input/developer.js';
+import { DiagnosticLogger } from './ai/diagnostics.js';
 
 const $ = id => document.getElementById(id);
 const developer = new URLSearchParams(location.search).get('dev') === '1';
+const testSpace = developer || new URLSearchParams(location.search).get('testInput') === '1';
 
 function status(title, detail, retry = false) {
   $('status-overlay').hidden = false;
@@ -19,11 +21,12 @@ function status(title, detail, retry = false) {
 
 async function bootstrap() {
   const config = await loadConfig();
+  const diagnostics = new DiagnosticLogger({ ...config.ai.diagnostics, tag: developer ? 'dev' : 'game' });
   let scene;
   const engine = new GameEngine(config.game, { releasePosition: () => scene.getReleasePosition() });
   scene = new StadiumScene($('stadium'), config);
   const motion = new MotionController(config, engine);
-  const devInput = developer ? new DeveloperInput($('strike-zone'), engine, config) : null;
+  const devInput = developer ? new DeveloperInput($('strike-zone'), engine, config, event => diagnostics.event(event)) : null;
   const camera = developer ? null : new Camera($('camera'), () => disconnect());
   let model = null;
   let needsModelReload = false;
@@ -34,8 +37,9 @@ async function bootstrap() {
   let inferenceStarted = 0;
   let nextInference = 0;
   let ready = false;
-  let recovering = false;
-  let recoveryFrames = 0;
+  let lastCaptureWallTime = null;
+  let keyboardSequence = 0;
+  let lastKeyboardSwing = -Infinity;
   let resumeAfterRecovery = false;
   let error = false;
   let raf = 0;
@@ -65,7 +69,6 @@ async function bootstrap() {
     resumeAfterRecovery = engine.state !== 'PAUSED';
     error = true;
     ready = false;
-    recovering = false;
     camera?.stop();
     pause('camera');
     status('카메라 연결이 끊겼어요', '카메라를 확인한 뒤 다시 연결해 주세요.', true);
@@ -95,7 +98,7 @@ async function bootstrap() {
         const failed = results.findIndex(result => result.status === 'rejected');
         if (failed >= 0) {
           const issue = results[failed].reason;
-          if (developer) console.error(issue);
+          console.error('[THE SWING][setup:error]', issue);
           const message = failed === 0 ? '모델을 불러오지 못했어요' : '카메라를 연결하지 못했어요';
           const help = failed === 0 ? '연결 상태를 확인한 뒤 다시 시도해 주세요.' : issue.name === 'NotAllowedError' ? '브라우저에서 카메라 권한을 허용한 뒤 다시 연결해 주세요.' : issue.name === 'NotFoundError' ? '사용할 수 있는 카메라가 있는지 확인해 주세요.' : '다른 앱의 카메라 사용을 확인한 뒤 다시 연결해 주세요.';
           error = true;
@@ -118,19 +121,20 @@ async function bootstrap() {
       engine.setReady(true);
       if (engine.state === 'PAUSED' && camera) {
         motion.reset({ calibration: true });
-        recoveryFrames = 0;
-        recovering = true;
-        status('카메라를 다시 맞추고 있어요', '움직임이 확인되면 이어서 진행합니다.');
-      } else {
-        $('status-overlay').hidden = true;
+        // Resources, not a required preparation/waiting pose, control recovery.
+        if (resumeAfterRecovery && !document.hidden) engine.resume();
       }
+      $('status-overlay').hidden = true;
+      $('pause-overlay').hidden = engine.state !== 'PAUSED';
+      if (model) diagnostics.modelReady(model);
+      if (config.ai.diagnostics?.enabled) console.info('[THE SWING][input-policy]', { swingThreshold: config.ai.swingThreshold, releaseSwingThreshold: config.ai.releaseThreshold, aimMaxAgeMs: config.game.aimMaxAge * 1000, inferenceGraceMs: config.game.inferenceGrace * 1000, hitWindowMs: config.game.hitWindow * 1000, collisionRadius: config.game.collisionRadius, testSpace });
       lastWallTime = performance.now();
       if (document.hidden) pause('visibility');
     } catch (issue) {
       error = true;
       ready = false;
       status('게임을 준비하지 못했어요', '연결 상태를 확인한 뒤 다시 시도해 주세요.', true);
-      if (developer) console.error(issue);
+      console.error('[THE SWING][setup:error]', issue);
     } finally {
       settingUp = false;
       $('retry').disabled = false;
@@ -138,26 +142,25 @@ async function bootstrap() {
   }
 
   function infer(wallTime) {
-    if (developer || !ready || error || !model?.model || inference || wallTime < nextInference || (engine.state === 'PAUSED' && !recovering)) return;
+    if (developer || !ready || error || !model?.model || inference || wallTime < nextInference || engine.state === 'PAUSED') return;
     if ($('camera').readyState < 2) return;
-    const frame = { frameTime: engine.time, pitchId: engine.pitch?.id };
+    const captureWallTime = performance.now();
+    const frameIntervalMs = lastCaptureWallTime === null ? null : captureWallTime - lastCaptureWallTime;
+    lastCaptureWallTime = captureWallTime;
+    const frame = { frameTime: engine.time, pitchId: engine.pitch?.id, inputEpoch: engine.inputEpoch };
     const capturedEpoch = epoch;
-    inferenceStarted = wallTime;
+    inferenceStarted = captureWallTime;
     nextInference = wallTime + 1000 / config.ai.maxFps;
     inference = model.predict($('camera')).then(prediction => {
-      if (disposed || capturedEpoch !== epoch || !ready || error) return;
-      if (recovering) {
-        const valid = validPose(prediction.pose, config.input.jointConfidence);
-        recoveryFrames = valid && prediction.nonSwing >= config.ai.releaseThreshold ? recoveryFrames + 1 : 0;
-        if (recoveryFrames >= config.ai.releaseFrames) {
-          motion.aim.update(prediction.pose, engine.time);
-          recovering = false;
-          epoch++;
-          if (resumeAfterRecovery && !document.hidden) engine.resume();
-          $('status-overlay').hidden = true;
-          $('pause-overlay').hidden = engine.state !== 'PAUSED';
-        }
-      } else if (engine.state !== 'PAUSED') motion.process(prediction, frame);
+      if (disposed) return;
+      const timing = { frameTime: frame.frameTime, resultTime: engine.time, pitchId: frame.pitchId, currentPitchId: engine.pitch?.id, frameIntervalMs, measuredInferenceMs: performance.now() - captureWallTime };
+      if (capturedEpoch !== epoch || !ready || error || engine.state === 'PAUSED') {
+        diagnostics.sample(prediction, { ...timing, eventEmitted: false, dropReason: 'stale-or-paused-frame' });
+        return;
+      }
+      motion.process(prediction, frame);
+      diagnostics.sample(prediction, { ...timing, ...motion.lastDiagnostic });
+      if (motion.lastDiagnostic?.eventEmitted) diagnostics.event({ source: 'ai', ...timing, ...motion.lastDiagnostic });
     }).catch(issue => {
       if (disposed || capturedEpoch !== epoch) return;
       resumeAfterRecovery = engine.state !== 'PAUSED';
@@ -166,14 +169,29 @@ async function bootstrap() {
       needsModelReload = true;
       pause('model');
       status('움직임 인식을 다시 연결해 주세요', '잠시 후 다시 연결해 주세요.', true);
-      if (developer) console.error(issue);
+      console.error('[THE SWING][inference:error]', issue);
     }).finally(() => { inference = null; });
   }
 
   const keydown = event => {
     if (event.repeat) return;
-    if (event.code === 'Space' && !/INPUT|BUTTON|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) { event.preventDefault(); engine.requestStart(); }
-    if (event.code !== 'Escape' || !ready || error || recovering) return;
+    if (event.code === 'Space' && !/INPUT|BUTTON|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) {
+      event.preventDefault();
+      if (!engine.started) engine.requestStart();
+      else if (testSpace && ready && !error && engine.state !== 'PAUSED') {
+        if (developer) devInput.swing('space');
+        else if (engine.time - lastKeyboardSwing >= config.ai.cooldown) {
+          lastKeyboardSwing = engine.time;
+          // Explicit test input uses the visible aim with a fresh manual time,
+          // independently of AI joint freshness. It never targets the ball.
+          const visibleAim = aim();
+          const swingId = `test-space-${++keyboardSequence}`;
+          const result = engine.swing({ id: swingId, pitchId: engine.pitch?.id, frameTime: engine.time, resultTime: engine.time, inputEpoch: engine.inputEpoch, aim: { x: visibleAim.x, y: visibleAim.y, time: engine.time } });
+          diagnostics.event({ source: 'test-space', swingId, frameTime: engine.time, eventEmitted: true, hitAccepted: result.accepted, hitReason: result.reason, syntheticAimTimestamp: true });
+        }
+      }
+    }
+    if (event.code !== 'Escape' || !ready || error) return;
     event.preventDefault();
     if (engine.state === 'PAUSED') {
       epoch++;
@@ -199,7 +217,7 @@ async function bootstrap() {
     lastWallTime = wallTime;
     engine.tick(delta);
     devInput?.tick(delta);
-    if (inference && !error && wallTime - inferenceStarted > config.ai.inferenceTimeout * 1000) {
+    if (inference && !error && performance.now() - inferenceStarted > config.ai.inferenceTimeout * 1000) {
       resumeAfterRecovery = engine.state !== 'PAUSED';
       error = true;
       ready = false;
