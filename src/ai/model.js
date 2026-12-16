@@ -5,7 +5,7 @@ function assetUrl(path) {
 }
 
 async function json(path) {
-  const response = await fetch(assetUrl(path), { signal: AbortSignal.timeout(30000) });
+  const response = await fetch(assetUrl(path), { cache: 'no-store', signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`모델 파일을 불러오지 못했습니다 (${response.status}).`);
   return response.json();
 }

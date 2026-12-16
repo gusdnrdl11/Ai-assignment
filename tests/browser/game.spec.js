@@ -45,6 +45,12 @@ test('development game renders, aligns the hit plane, aims and pauses without sc
 test('model failure stays in loading and offers retry, never falls back to dev controls', async ({ page }) => {
   await page.route('**/models/manifest.json', route => route.fulfill({ status: 503, body: '{}' }));
   await page.addInitScript(() => {
+    window.__settingsRequests = [];
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      if (String(input).includes('config/game.json') || String(input).includes('models/manifest.json')) window.__settingsRequests.push({ path: String(input), cache: options?.cache });
+      return originalFetch(input, options);
+    };
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => { throw new DOMException('Denied for test', 'NotAllowedError'); } });
   });
   await page.goto('/');
@@ -52,6 +58,9 @@ test('model failure stays in loading and offers retry, never falls back to dev c
   await expect(page.locator('#status-title')).toContainText('모델');
   await expect(page.locator('#dev-label')).toBeHidden();
   expect(await page.evaluate(() => window.__swingDev)).toBeUndefined();
+  const requests = await page.evaluate(() => window.__settingsRequests);
+  expect(requests.some(request => request.path.includes('config/game.json') && request.cache === 'no-store')).toBe(true);
+  expect(requests.some(request => request.path.includes('models/manifest.json') && request.cache === 'no-store')).toBe(true);
   await page.keyboard.press('Space');
   await expect(page.locator('#status-overlay')).toBeVisible();
 });
