@@ -130,6 +130,7 @@ test('raw probabilities are independent of event threshold and sustained swings 
   const currentConfig = await (await page.request.get('/config/game.json')).json();
   await expect(page.locator('#swing-threshold')).toHaveValue(String(currentConfig.ai.swingThreshold));
   await expect(page.locator('#release-threshold')).toHaveValue(String(currentConfig.ai.releaseThreshold));
+  await expect(page.locator('#release-duration')).toHaveValue(String(currentConfig.ai.releaseDuration * 1000));
   await expect(page.locator('#cooldown')).toHaveValue(String(currentConfig.ai.cooldown * 1000));
 });
 

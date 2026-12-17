@@ -9,6 +9,7 @@ import { DiagnosticLogger } from './ai/diagnostics.js';
 
 const $ = id => document.getElementById(id);
 const developer = new URLSearchParams(location.search).get('dev') === '1';
+const useAI = !developer || new URLSearchParams(location.search).get('ai') === '1';
 const testSpace = developer || new URLSearchParams(location.search).get('testInput') === '1';
 
 function status(title, detail, retry = false) {
@@ -27,7 +28,7 @@ async function bootstrap() {
   scene = new StadiumScene($('stadium'), config);
   const motion = new MotionController(config, engine);
   const devInput = developer ? new DeveloperInput($('strike-zone'), engine, config, event => diagnostics.event(event)) : null;
-  const camera = developer ? null : new Camera($('camera'), () => disconnect());
+  const camera = useAI ? new Camera($('camera'), () => disconnect()) : null;
   let model = null;
   let needsModelReload = false;
   let disposed = false;
@@ -46,7 +47,7 @@ async function bootstrap() {
   let lastWallTime = performance.now();
   let cameraWidth = 208;
 
-  const aim = () => developer ? devInput.snapshot() : motion.aim.snapshot();
+  const aim = () => engine.aimPosition();
   const resize = () => {
     const zoneRect = $('strike-zone').getBoundingClientRect();
     scene.resize({ zoneRect, width: innerWidth, height: innerHeight });
@@ -82,7 +83,7 @@ async function bootstrap() {
     $('retry').disabled = true;
     status('경기장을 준비하고 있어요', developer ? '개발용 입력을 준비하고 있습니다.' : '카메라 연결을 허용해 주세요.');
     try {
-      if (!developer) {
+      if (useAI) {
         const results = await Promise.allSettled([
           (async () => {
             if (needsModelReload) { model?.dispose(); model = null; needsModelReload = false; }
@@ -127,7 +128,7 @@ async function bootstrap() {
       $('status-overlay').hidden = true;
       $('pause-overlay').hidden = engine.state !== 'PAUSED';
       if (model) diagnostics.modelReady(model);
-      if (config.ai.diagnostics?.enabled) console.info('[THE SWING][input-policy]', { swingThreshold: config.ai.swingThreshold, releaseSwingThreshold: config.ai.releaseThreshold, aimMaxAgeMs: config.game.aimMaxAge * 1000, inferenceGraceMs: config.game.inferenceGrace * 1000, hitWindowMs: config.game.hitWindow * 1000, collisionRadius: config.game.collisionRadius, testSpace });
+      if (config.ai.diagnostics?.enabled) console.info('[THE SWING][input-policy]', { swingThreshold: config.ai.swingThreshold, releaseSwingThreshold: config.ai.releaseThreshold, releaseDurationMs: config.ai.releaseDuration * 1000, cooldownMs: config.ai.cooldown * 1000, autoAim: true, inferenceGraceMs: config.game.inferenceGrace * 1000, hitWindowMs: config.game.hitWindow * 1000, perfectWindowMs: config.game.perfectWindow * 1000, collisionRadius: config.game.collisionRadius, testSpace });
       lastWallTime = performance.now();
       if (document.hidden) pause('visibility');
     } catch (issue) {
@@ -142,18 +143,19 @@ async function bootstrap() {
   }
 
   function infer(wallTime) {
-    if (developer || !ready || error || !model?.model || inference || wallTime < nextInference || engine.state === 'PAUSED') return;
+    if (!useAI || !ready || error || !model?.model || inference || wallTime < nextInference || engine.state === 'PAUSED') return;
     if ($('camera').readyState < 2) return;
     const captureWallTime = performance.now();
     const frameIntervalMs = lastCaptureWallTime === null ? null : captureWallTime - lastCaptureWallTime;
     lastCaptureWallTime = captureWallTime;
     const frame = { frameTime: engine.time, pitchId: engine.pitch?.id, inputEpoch: engine.inputEpoch };
+    const arrivalTime = engine.pitch?.arrivalTime;
     const capturedEpoch = epoch;
     inferenceStarted = captureWallTime;
     nextInference = wallTime + 1000 / config.ai.maxFps;
     inference = model.predict($('camera')).then(prediction => {
       if (disposed) return;
-      const timing = { frameTime: frame.frameTime, resultTime: engine.time, pitchId: frame.pitchId, currentPitchId: engine.pitch?.id, frameIntervalMs, measuredInferenceMs: performance.now() - captureWallTime };
+      const timing = { frameTime: frame.frameTime, resultTime: engine.time, pitchId: frame.pitchId, currentPitchId: engine.pitch?.id, arrivalTime, swingArrivalOffsetMs: Number.isFinite(arrivalTime) ? (frame.frameTime - arrivalTime) * 1000 : null, captureWallTimeMs: captureWallTime, completedWallTimeMs: performance.now(), frameIntervalMs, measuredInferenceMs: performance.now() - captureWallTime };
       if (capturedEpoch !== epoch || !ready || error || engine.state === 'PAUSED') {
         diagnostics.sample(prediction, { ...timing, eventEmitted: false, dropReason: 'stale-or-paused-frame' });
         return;
@@ -182,12 +184,9 @@ async function bootstrap() {
         if (developer) devInput.swing('space');
         else if (engine.time - lastKeyboardSwing >= config.ai.cooldown) {
           lastKeyboardSwing = engine.time;
-          // Explicit test input uses the visible aim with a fresh manual time,
-          // independently of AI joint freshness. It never targets the ball.
-          const visibleAim = aim();
           const swingId = `test-space-${++keyboardSequence}`;
-          const result = engine.swing({ id: swingId, pitchId: engine.pitch?.id, frameTime: engine.time, resultTime: engine.time, inputEpoch: engine.inputEpoch, aim: { x: visibleAim.x, y: visibleAim.y, time: engine.time } });
-          diagnostics.event({ source: 'test-space', swingId, frameTime: engine.time, eventEmitted: true, hitAccepted: result.accepted, hitReason: result.reason, syntheticAimTimestamp: true });
+          const result = engine.swing({ id: swingId, pitchId: engine.pitch?.id, frameTime: engine.time, resultTime: engine.time, inputEpoch: engine.inputEpoch });
+          diagnostics.event({ source: 'test-space', swingId, frameTime: engine.time, eventEmitted: true, hitAccepted: result.accepted, hitReason: result.reason, autoAim: true });
         }
       }
     }
@@ -216,7 +215,6 @@ async function bootstrap() {
     const delta = Math.max(0, (wallTime - lastWallTime) / 1000);
     lastWallTime = wallTime;
     engine.tick(delta);
-    devInput?.tick(delta);
     if (inference && !error && performance.now() - inferenceStarted > config.ai.inferenceTimeout * 1000) {
       resumeAfterRecovery = engine.state !== 'PAUSED';
       error = true;
@@ -252,7 +250,7 @@ async function bootstrap() {
   if (developer) {
     document.body.classList.add('dev');
     $('dev-label').hidden = false;
-    window.__swingDev = { engine, scene, input: devInput, motion, config, dispose, resize, pause, snapshot: () => ({ time: engine.time, state: engine.state, pitch: engine.pitch, aim: aim(), metrics: scene.metrics }) };
+    window.__swingDev = { engine, scene, input: devInput, motion, diagnostics, config, dispose, resize, pause, snapshot: () => ({ time: engine.time, state: engine.state, pitch: engine.pitch, aim: aim(), metrics: scene.metrics, ai: { enabled: useAI, loaded: Boolean(model?.model), labels: model?.metadata?.labels, preprocessing: model?.preprocessing, inputSize: config.ai.inputSize, cameraWidth: $('camera').videoWidth, cameraHeight: $('camera').videoHeight, lastDiagnostic: motion.lastDiagnostic, latest: diagnostics.latest } }) };
   }
   engine.requestStart();
   raf = requestAnimationFrame(loop);

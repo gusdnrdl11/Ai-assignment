@@ -6,12 +6,23 @@
     "recoveryDuration": 0.65,
     "missTravelDuration": 0.65,
     "hitDuration": 2.4,
-    "hitWindow": 0.2,
-    "collisionRadius": 0.17,
-    "perfectWindow": 0.06,
-    "perfectRadius": 0.0666666667,
+    "hitWindow": 0.3,
+    "collisionRadius": 0.48,
+    "perfectWindow": 0.1,
+    "perfectRadius": 0.15,
     "inferenceGrace": 0.6,
-    "aimMaxAge": 0.65,
+    "autoAimDuration": 0.4,
+    "hitPhysics": {
+      "gravity": 9.8,
+      "regularSpeed": 21,
+      "perfectSpeed": 31,
+      "regularLift": 5.2,
+      "perfectLift": 15,
+      "directionSpread": 8,
+      "aimInfluence": 3,
+      "edgeSpeedScale": 0.72,
+      "edgeLiftScale": 0.65
+    },
     "pitchDurations": { "fastball": 0.85, "curve": 1.2, "slider": 1, "changeup": 1.4 }
   },
   "input": {
@@ -27,13 +38,24 @@
     "manifest": "models/manifest.json",
     "swingThreshold": 0.75,
     "releaseThreshold": 0.45,
-    "releaseFrames": 2,
-    "cooldown": 0.25,
+    "releaseDuration": 0.3,
+    "cooldown": 0.45,
     "classes": { "swing": "swing", "nonSwing": "non_swing" },
     "inputSize": 400,
     "maxFps": 15,
     "inferenceTimeout": 8,
     "preprocessing": { "fit": "contain", "mirror": false },
     "diagnostics": { "enabled": true, "intervalMs": 500 }
+  },
+  "render": {
+    "swingDuration": 0.3,
+    "swingAngle": 1.8,
+    "history": {
+      "duration": 2.2,
+      "fadeDuration": 0.8,
+      "opacity": 0.55,
+      "trailLength": 48,
+      "sampleInterval": 0.025
+    }
   }
 }

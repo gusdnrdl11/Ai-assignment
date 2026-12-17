@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('development game renders, aligns the hit plane, aims and pauses without scrolling', async ({ page }) => {
+test('development game renders, aligns the hit plane, automatically aims and pauses without scrolling', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/?dev=1');
@@ -24,11 +24,25 @@ test('development game renders, aligns the hit plane, aims and pauses without sc
     expect(result.height).toBeLessThanOrEqual(viewport.height);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  const automatic = await page.evaluate(() => {
+    const { engine, input, scene } = window.__swingDev;
+    while (!engine.pitch?.release || engine.time > engine.pitch.arrivalTime - engine.config.hitWindow) engine.tick(0.1);
+    engine.tick(engine.pitch.arrivalTime - engine.config.hitWindow - engine.time);
+    // Keep an active, unpaused game at the same instant while moving the mouse.
+    // Pausing would also disable the old manual aim and hide a regression.
+    window.__originalGameTick = engine.tick;
+    engine.tick = () => {};
+    scene.update(engine, engine.aimPosition());
+    return { aim: input.snapshot(), target: engine.pitch.target, status: engine.pitch.status, swingTime: engine.lastSwingTime };
+  });
+  expect(automatic.aim.x).toBeCloseTo(automatic.target.x, 7);
+  expect(automatic.aim.y).toBeCloseTo(automatic.target.y, 7);
+  expect(automatic.status).toBe('PENDING');
+  expect(automatic.swingTime).toBe(-Infinity);
   const bounds = await page.locator('#strike-zone').boundingBox();
   await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height * 0.2);
-  const aimed = await page.evaluate(() => window.__swingDev.input.snapshot());
-  expect(aimed.x).toBeCloseTo(0.8, 1);
-  expect(aimed.y).toBeCloseTo(0.2, 1);
+  expect(await page.evaluate(() => window.__swingDev.input.snapshot())).toEqual(automatic.aim);
+  await page.evaluate(() => { window.__swingDev.engine.tick = window.__originalGameTick; });
   await page.locator('#camera-larger').click();
   await page.keyboard.press('Escape'); // Works even when a camera button has focus.
   await expect(page.locator('#pause-overlay')).toBeVisible();

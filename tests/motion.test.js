@@ -1,8 +1,9 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AimTracker } from '../src/input/aim.js';
 import { SwingGate } from '../src/input/swing.js';
 import { MotionController } from '../src/input/controller.js';
+import { readFileSync } from 'node:fs';
 
 function pose(dx = 0, dy = 0, scale = 1) {
   const points = {
@@ -97,122 +98,114 @@ test('aim expiration, smoothing, clamping and reset preserve input boundaries', 
 
 const release = (gate, time, valid = true) => gate.update({ swing: 0.05, nonSwing: 0.95, valid, frameTime: time });
 const swing = (gate, time, valid = true) => gate.update({ swing: 0.95, nonSwing: 0.05, valid, frameTime: time });
+const { ai: gateConfig } = JSON.parse(readFileSync(new URL('../public/config/game.json', import.meta.url), 'utf8'));
+const newGate = settings => new SwingGate({ ...gateConfig, ...settings });
 
-test('an initial high classifier score emits once without a prepared non-swing posture', () => {
-  const gate = new SwingGate();
-  const first = swing(gate, 0);
-  assert.equal(first.triggered, true);
-  assert.equal(first.canAim, false);
-  assert.equal(first.latched, true);
-  assert.equal(first.reason, 'triggered');
-  for (let i = 1; i < 100; i++) {
-    const held = swing(gate, i / 10);
-    assert.equal(held.triggered, false);
-    assert.equal(held.reason, 'held-swing');
-  }
+test('initial high Swing probability emits once without preparation, even when held for seconds', () => {
+  const gate = newGate();
+  assert.equal(swing(gate, 0).triggered, true);
+  for (let i = 1; i < 100; i++) assert.equal(swing(gate, i / 10).triggered, false);
 });
 
-test('uncertain non-swing confidence permits aim before a swing without a preparation threshold', () => {
-  const gate = new SwingGate();
-  const state = gate.update({ swing: 0.6, nonSwing: 0.4, valid: true, frameTime: 0 });
-  assert.equal(state.canAim, true);
-  assert.equal(state.nonSwing, state.canAim);
-  assert.equal(state.armed, true);
-  assert.equal(gate.update({ swing: 0.76, nonSwing: 0.24, valid: true, frameTime: 0.1 }).triggered, true);
+test('Swing probability alone is sufficient; other class names and probabilities are not required', () => {
+  const gate = newGate();
+  assert.equal(gate.update({ swing: 0.6, frameTime: 0 }).armed, true);
+  assert.equal(gate.update({ swing: gateConfig.swingThreshold, frameTime: 0.1 }).triggered, true);
 });
 
-test('falling swing probability releases a latch without high non-swing confidence', () => {
-  const gate = new SwingGate();
+test('a brief probability dip cannot split one continuous swing', () => {
+  const gate = newGate();
+  assert.equal(swing(gate, 0).triggered, true);
+  release(gate, 1);
+  assert.equal(release(gate, 1 + gateConfig.releaseDuration / 2).latched, true);
+  assert.equal(swing(gate, 1 + gateConfig.releaseDuration * 0.75).triggered, false);
+  release(gate, 2);
+  assert.equal(release(gate, 2 + gateConfig.releaseDuration).armed, true);
+  assert.equal(swing(gate, 3).triggered, true);
+});
+
+test('release duration uses elapsed time instead of two frames and is strict below the threshold', () => {
+  const gate = newGate();
   swing(gate, 0);
-  const low = time => gate.update({ swing: 0.45, nonSwing: 0.55, valid: true, frameTime: time });
-  assert.equal(low(0.3).canAim, false);
-  assert.equal(low(0.4).canAim, true);
-  assert.equal(swing(gate, 0.5).triggered, true);
+  release(gate, 1);
+  assert.equal(release(gate, 1.01).latched, true);
+  assert.equal(gate.update({ swing: gateConfig.releaseThreshold, frameTime: 1.1 }).reason, 'waiting-release');
+  release(gate, 2);
+  assert.equal(release(gate, 2 + gateConfig.releaseDuration - 0.001).armed, false);
+  assert.equal(release(gate, 2 + gateConfig.releaseDuration).armed, true);
+  assert.equal(swing(gate, 3).triggered, true);
 });
 
-test('invalid classifier vectors and intermediate scores never release a latched swing', () => {
+test('invalid vectors interrupt release and can never rearm a latched motion', () => {
   for (const invalid of [
     { swing: 0.05, nonSwing: 0.95, valid: false },
     { swing: 0, nonSwing: 0, valid: true },
     { swing: NaN, nonSwing: 1, valid: true },
     { swing: 0.6, nonSwing: 0.4, valid: true },
   ]) {
-    const gate = new SwingGate();
+    const gate = newGate();
     assert.equal(swing(gate, 0).triggered, true);
-    release(gate, 0.3);
-    assert.equal(gate.update({ ...invalid, frameTime: 0.4 }).canAim, false);
-    assert.equal(release(gate, 0.5).armed, false);
-    assert.equal(swing(gate, 0.6).triggered, false);
-    release(gate, 0.7);
-    assert.equal(release(gate, 0.8).armed, true);
-    assert.equal(swing(gate, 0.9).triggered, true);
+    release(gate, 1);
+    assert.equal(gate.update({ ...invalid, frameTime: 1 + gateConfig.releaseDuration }).latched, true);
+    release(gate, 2);
+    assert.equal(release(gate, 2 + gateConfig.releaseDuration / 2).armed, false);
+    assert.equal(swing(gate, 3).triggered, false);
+    release(gate, 4);
+    assert.equal(release(gate, 4 + gateConfig.releaseDuration).armed, true);
+    assert.equal(swing(gate, 5).triggered, true);
   }
 });
 
-test('both stable release and elapsed cooldown are needed to repeat a swing', () => {
-  const gate = new SwingGate();
-  release(gate, 0);
-  release(gate, 0.01);
-  assert.equal(swing(gate, 0.02).triggered, true);
-  release(gate, 0.03);
-  assert.equal(release(gate, 0.04).nonSwing, true);
-  assert.equal(swing(gate, 0.05).triggered, false);
-  assert.equal(swing(gate, 0.3).triggered, false);
-  release(gate, 0.31);
-  release(gate, 0.32);
-  assert.equal(swing(gate, 0.33).triggered, true);
+test('stable release and cooldown are both required; a high edge during cooldown stays consumed', () => {
+  const gate = newGate({ cooldown: 2 });
+  assert.equal(swing(gate, 0).triggered, true);
+  release(gate, 0.1);
+  assert.equal(release(gate, 0.1 + gateConfig.releaseDuration).latched, false);
+  assert.equal(swing(gate, 0.5).reason, 'cooldown');
+  assert.equal(swing(gate, 3).triggered, false);
+  release(gate, 4);
+  release(gate, 4 + gateConfig.releaseDuration);
+  assert.equal(swing(gate, 5).triggered, true);
 });
 
-test('duplicate and out-of-order frames cannot arm the gate or emit events', () => {
-  const gate = new SwingGate();
+test('duplicate and out-of-order frames cannot count as release time or emit events', () => {
+  const gate = newGate();
   assert.equal(swing(gate, 1).triggered, true);
   release(gate, 1.1);
   assert.equal(release(gate, 1.1).reason, 'stale-frame');
   assert.equal(release(gate, 0.9).armed, false);
-  assert.equal(gate.releaseCount, 1);
-  release(gate, 1.2);
-  assert.equal(swing(gate, 1.3).triggered, true);
-  assert.equal(swing(gate, 1.3).triggered, false);
+  assert.equal(gate.releaseStartedAt, 1.1);
+  assert.equal(release(gate, 1.1 + gateConfig.releaseDuration).latched, false);
+  assert.equal(swing(gate, 2).triggered, true);
+  assert.equal(swing(gate, 2).triggered, false);
 });
 
-test('suspension requires release and preserves cooldown, including discarded high edges', () => {
-  const gate = new SwingGate();
+test('suspension requires a new sustained release and preserves cooldown', () => {
+  const gate = newGate({ cooldown: 2 });
   assert.equal(swing(gate, 1).triggered, true);
   gate.reset();
   assert.equal(gate.lastSwingTime, 1);
   assert.equal(swing(gate, 1.01).triggered, false);
   release(gate, 1.02);
-  release(gate, 1.03);
-  assert.equal(swing(gate, 1.04).reason, 'cooldown');
-  assert.equal(swing(gate, 2).triggered, false);
-  release(gate, 2.1);
-  release(gate, 2.2);
-  assert.equal(swing(gate, 2.3).triggered, true);
+  release(gate, 1.02 + gateConfig.releaseDuration);
+  assert.equal(swing(gate, 1.4).reason, 'cooldown');
+  assert.equal(swing(gate, 4).triggered, false);
+  release(gate, 4.1);
+  release(gate, 4.1 + gateConfig.releaseDuration);
+  assert.equal(swing(gate, 5).triggered, true);
 });
 
-test('motion controller snapshots pre-swing aim, captured pitch and input frame time', () => {
+test('controller sends captured timing to the common hit function without pose-based position', () => {
   const events = [];
-  const engine = { time: 0, pitch: { id: 'captured-pitch' }, swing(event) { events.push(event); return event; } };
-  const controller = new MotionController({ input: { emaAlpha: 1, jointConfidence: 0.5 }, ai: {} }, engine);
-  const frame = frameTime => ({ frameTime, pitchId: 'captured-pitch' });
-  const quiet = coordinates => ({ pose: coordinates, swing: 0.05, nonSwing: 0.95 });
-  controller.process(quiet(pose()), frame(0));
-  controller.process(quiet(pose()), frame(0.1));
-  controller.process(quiet(pose(-0.05)), frame(0.2));
-  const preSwing = controller.aim.snapshot();
-  close(preSwing.x, 0.625);
-  engine.time = 0.35;
-  const event = controller.process({ pose: pose(-0.2, -0.3), swing: 0.95, nonSwing: 0.05 }, frame(0.3));
-  assert.deepEqual(event.aim, preSwing);
-  assert.deepEqual(controller.aim.snapshot(), preSwing);
-  assert.equal(event.pitchId, 'captured-pitch');
+  const engine = { time: 0.35, pitch: { id: 'captured-pitch', arrivalTime: 0.3 }, swing(event) { events.push(event); return event; } };
+  const controller = new MotionController({ ai: gateConfig }, engine);
+  const event = controller.process({ pose: null, swing: 0.95 }, { frameTime: 0.3, pitchId: engine.pitch.id });
+  assert.equal('aim' in event, false);
+  assert.equal(event.pitchId, engine.pitch.id);
   assert.equal(event.frameTime, 0.3);
   assert.equal(event.resultTime, 0.35);
   assert.equal(events.length, 1);
-  assert.equal(controller.process({ pose: pose(), swing: 0.95, nonSwing: 0.05 }, frame(0.4)), null);
+  assert.equal(controller.process({ swing: 0.95 }, { frameTime: 0.4, pitchId: engine.pitch.id }), null);
   controller.reset();
-  assert.deepEqual(controller.aim.snapshot(), preSwing);
-  assert.equal(controller.process({ pose: pose(), swing: 0.95, nonSwing: 0.05 }, frame(0.5)), null);
-  controller.reset({ calibration: true });
-  assert.equal(controller.aim.reference, null);
+  assert.equal(controller.process({ swing: 0.95 }, { frameTime: 0.5, pitchId: engine.pitch.id }), null);
 });

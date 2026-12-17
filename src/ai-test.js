@@ -8,14 +8,14 @@ import { SwingGate, validClassifierProbabilities } from './input/swing.js';
 const byId = id => document.getElementById(id);
 const ui = Object.fromEntries([
   'load-model', 'connect-camera', 'stop', 'status', 'image-file', 'analyze-image', 'reset-settings',
-  'fit', 'mirror', 'swing-threshold', 'release-threshold', 'release-frames', 'cooldown',
+  'fit', 'mirror', 'swing-threshold', 'release-threshold', 'release-duration', 'cooldown',
   'raw-video', 'raw-image', 'raw-placeholder', 'model-input', 'model-placeholder',
   'source-state', 'source-size', 'model-input-size', 'preprocessing-state', 'settings-state',
   'swing-value', 'non-swing-value', 'swing-bar', 'non-swing-bar', 'event-count', 'gate-state', 'gate-reason',
   'inference-time', 'stage-time', 'frame-interval', 'timing-stats', 'sample-count',
   'model-version', 'model-labels', 'model-path', 'pose-path', 'backend',
 ].map(id => [id, byId(id)]));
-const settings = ['fit', 'mirror', 'swing-threshold', 'release-threshold', 'release-frames', 'cooldown'];
+const settings = ['fit', 'mirror', 'swing-threshold', 'release-threshold', 'release-duration', 'cooldown'];
 const joints = ['leftShoulder', 'rightShoulder', 'leftWrist', 'rightWrist'];
 const listeners = new AbortController();
 const logger = new DiagnosticLogger({ enabled: true, intervalMs: 1000, tag: 'AI test' });
@@ -65,7 +65,7 @@ function resetGate() {
   gate = new SwingGate({ ...config.ai,
     swingThreshold: Number(ui['swing-threshold'].value),
     releaseThreshold: Number(ui['release-threshold'].value),
-    releaseFrames: Number(ui['release-frames'].value),
+    releaseDuration: Number(ui['release-duration'].value) / 1000,
     cooldown: Number(ui.cooldown.value) / 1000,
   });
   eventCount = 0;
@@ -89,7 +89,7 @@ function populateSettings() {
   ui.mirror.checked = Boolean(preprocessing.mirror);
   ui['swing-threshold'].value = config.ai.swingThreshold;
   ui['release-threshold'].value = config.ai.releaseThreshold;
-  ui['release-frames'].value = config.ai.releaseFrames;
+  ui['release-duration'].value = config.ai.releaseDuration * 1000;
   ui.cooldown.value = config.ai.cooldown * 1000;
   showPreprocessing({ ...preprocessing, fit: ui.fit.value, mirror: ui.mirror.checked });
 }
@@ -222,7 +222,7 @@ function renderPrediction(prediction, frameTime, elapsedMs, source) {
     byId(`joint-${part}`).textContent = Number.isFinite(point?.score) ? `${(point.score * 100).toFixed(1)}%` : '미검출';
   }
   // Recognition is independent of aiming confidence and game collision rules.
-  const valid = validClassifierProbabilities(prediction.swing, prediction.nonSwing);
+  const valid = prediction.classifierValid !== false && validClassifierProbabilities(prediction.swing, prediction.nonSwing);
   const output = gate.update({ swing: prediction.swing, nonSwing: prediction.nonSwing, valid, frameTime });
   if (output.triggered) {
     eventCount += 1;
@@ -327,7 +327,7 @@ function runRequestedImage() {
 
 function applySettings() {
   if (!config || disposed) return;
-  const controls = ['swing-threshold', 'release-threshold', 'release-frames', 'cooldown'];
+  const controls = ['swing-threshold', 'release-threshold', 'release-duration', 'cooldown'];
   if (!controls.every(id => ui[id].value !== '' && ui[id].checkValidity()) || Number(ui['release-threshold'].value) >= Number(ui['swing-threshold'].value)) {
     ui['settings-state'].textContent = '값을 확인하세요. 해제 확률은 스윙 발생 확률보다 낮아야 합니다.';
     return;

@@ -46,17 +46,22 @@ export function hitPosition(hit, time) {
   };
 }
 
-export function makeHit(pitch, frameTime, perfect, aim) {
-  const origin = pitchPosition(pitch, frameTime);
+export function makeHit(pitch, presentationTime, perfect, aim, timingOffset, config) {
+  const origin = pitchPosition(pitch, presentationTime);
+  const physics = config.hitPhysics;
+  const timing = Math.max(-1, Math.min(1, timingOffset / config.hitWindow));
+  const edge = Math.abs(timing);
+  const speed = (perfect ? physics.perfectSpeed : physics.regularSpeed) * (1 - edge * (1 - physics.edgeSpeedScale));
+  const lift = (perfect ? physics.perfectLift : physics.regularLift) * (1 - edge * (1 - physics.edgeLiftScale));
   return {
-    time: frameTime,
+    time: presentationTime,
     origin,
     perfect,
-    gravity: 9.8,
+    gravity: physics.gravity,
     velocity: {
-      x: (aim.x - 0.5) * (perfect ? 7 : 5),
-      y: perfect ? 15 : 5.2,
-      z: perfect ? -31 : -21,
+      x: -timing * physics.directionSpread + (aim.x - 0.5) * physics.aimInfluence,
+      y: lift,
+      z: -speed,
     },
   };
 }

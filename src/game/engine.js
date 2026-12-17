@@ -1,31 +1,32 @@
 import { PITCH_TYPES, hitPosition, makeHit, pitchPosition, worldToLogical, zoneCenter } from './trajectory.js';
 
-const DEFAULTS = Object.freeze({
-  firstDelay: 1, nextDelay: 1.5, windupDuration: 1.1, recoveryDuration: 0.65,
-  missTravelDuration: 0.65, hitDuration: 2.4, hitWindow: 0.15,
-  collisionRadius: 0.15, perfectWindow: 0.06, perfectRadius: 0.0666667,
-  inferenceGrace: 0.2, aimMaxAge: 0.25,
-  pitchDurations: { fastball: 0.85, curve: 1.2, slider: 1, changeup: 1.4 },
-});
 const EPSILON = 1e-8;
 
 /** DOM-free state and hit decisions. All timestamps are game seconds, not wall time. */
 export class GameEngine {
-  constructor(config = {}, { random = Math.random, releasePosition = () => ({ x: 0, y: 1.8, z: -17 }) } = {}) {
-    this.config = { ...DEFAULTS, ...config, pitchDurations: { ...DEFAULTS.pitchDurations, ...config.pitchDurations } };
+  constructor(config, { random = Math.random, releasePosition = () => ({ x: 0, y: 1.8, z: -17 }) } = {}) {
+    this.config = { ...config, pitchDurations: { ...config?.pitchDurations }, hitPhysics: { ...config?.hitPhysics } };
     for (const [key, value] of Object.entries(this.config)) {
-      if (key === 'pitchDurations') continue;
+      if (key === 'pitchDurations' || key === 'hitPhysics') continue;
       if (!Number.isFinite(value) || value < 0) throw new RangeError(`Invalid game setting: ${key}`);
     }
     for (const type of PITCH_TYPES) {
       if (!Number.isFinite(this.config.pitchDurations[type]) || !(this.config.pitchDurations[type] > 0)) throw new RangeError(`Invalid pitch duration: ${type}`);
+      if (this.config.hitWindow >= this.config.pitchDurations[type]) throw new RangeError('Contact window must start after release');
     }
-    for (const key of ['windupDuration', 'recoveryDuration', 'hitDuration', 'missTravelDuration']) {
+    for (const key of ['windupDuration', 'recoveryDuration', 'hitDuration', 'missTravelDuration', 'autoAimDuration', 'hitWindow', 'collisionRadius']) {
       if (!(this.config[key] > 0)) throw new RangeError(`${key} must be positive`);
     }
     if (this.config.perfectWindow > this.config.hitWindow || this.config.perfectRadius > this.config.collisionRadius) {
       throw new RangeError('Perfect contact must be a subset of regular contact');
     }
+    for (const key of ['firstDelay', 'nextDelay', 'perfectWindow', 'perfectRadius', 'inferenceGrace']) {
+      if (!Number.isFinite(this.config[key]) || this.config[key] < 0) throw new RangeError(`Invalid game setting: ${key}`);
+    }
+    for (const key of ['gravity', 'regularSpeed', 'perfectSpeed', 'regularLift', 'perfectLift', 'directionSpread', 'aimInfluence', 'edgeSpeedScale', 'edgeLiftScale']) {
+      if (!(this.config.hitPhysics[key] > 0) || !Number.isFinite(this.config.hitPhysics[key])) throw new RangeError(`Invalid hit physics: ${key}`);
+    }
+    if (this.config.hitPhysics.edgeSpeedScale > 1 || this.config.hitPhysics.edgeLiftScale > 1) throw new RangeError('Edge scales must not exceed one');
     this.random = random;
     this.releasePosition = releasePosition;
     this.time = 0;
@@ -43,6 +44,8 @@ export class GameEngine {
     this.nextPitchId = 1;
     this.consumedSwingIds = new Set();
     this.lastOutcome = null;
+    this.lastSwingTime = -Infinity;
+    this.restAim = { x: 0.5, y: 0.5 };
   }
 
   requestStart() {
@@ -101,6 +104,7 @@ export class GameEngine {
   }
 
   _beginWindup(at) {
+    const aimStart = this.aimPosition(at);
     const type = PITCH_TYPES[this._drawIndex(PITCH_TYPES.length)];
     const targetZoneId = this._drawIndex(9) + 1;
     const startTime = at + this.config.windupDuration;
@@ -108,6 +112,7 @@ export class GameEngine {
       id: this.nextPitchId++, type, targetZoneId, target: zoneCenter(targetZoneId),
       startTime, arrivalTime: startTime + this.config.pitchDurations[type],
       release: null, status: 'PENDING', hit: null,
+      aimStart: { x: aimStart.x, y: aimStart.y },
     };
     // Event history is needed only for the current pitch and stays bounded.
     this.consumedSwingIds.clear();
@@ -130,6 +135,7 @@ export class GameEngine {
       this.lastOutcome = { accepted: false, reason: 'window-ended', pitchId: this.pitch.id };
       this._phase('MISS', at, Math.max(at, this.pitch.arrivalTime + this.config.missTravelDuration));
     } else if (this.state === 'HIT' || this.state === 'MISS') {
+      this.restAim = this.aimPosition(at);
       this.pitch = null;
       this._phase('RECOVERY', at, at + this.config.recoveryDuration);
     } else if (this.state === 'RECOVERY') {
@@ -157,6 +163,22 @@ export class GameEngine {
       : pitchPosition(this.pitch, this.time);
   }
 
+  /** Predictable, frame-rate independent movement; no camera or classifier input. */
+  aimPosition(time = this.time) {
+    const pitch = this.pitch;
+    if (!pitch) return { ...this.restAim, time };
+    const target = pitch.release ? worldToLogical(pitchPosition(pitch, pitch.arrivalTime)) : pitch.target;
+    // Finish before even the earliest contact window for every pitch type.
+    const duration = Math.min(this.config.autoAimDuration, pitch.arrivalTime - pitch.startTime - this.config.hitWindow);
+    const progress = duration > 0 ? Math.max(0, Math.min(1, (time - pitch.startTime) / duration)) : Number(time >= pitch.startTime);
+    const eased = progress * progress * (3 - 2 * progress);
+    return {
+      x: pitch.aimStart.x + (target.x - pitch.aimStart.x) * eased,
+      y: pitch.aimStart.y + (target.y - pitch.aimStart.y) * eased,
+      time,
+    };
+  }
+
   swing(event) {
     const refuse = reason => ({ accepted: false, reason });
     if (!event || typeof event.id !== 'string' && typeof event.id !== 'number') return refuse('invalid-event');
@@ -165,31 +187,31 @@ export class GameEngine {
     if (this.consumedSwingIds.size >= 256) return refuse('event-limit');
     this.consumedSwingIds.add(event.id);
     if (this.state === 'PAUSED') return refuse('paused');
-    if (!this.pitch || event.pitchId !== this.pitch.id) return refuse('wrong-pitch');
-    if (this.state !== 'PITCHING' || this.pitch.status !== 'PENDING') return refuse('pitch-resolved');
-    const { frameTime, resultTime, aim } = event;
+    if (event.pitchId !== this.pitch?.id) return refuse('wrong-pitch');
+    const { frameTime, resultTime } = event;
     if (!Number.isFinite(frameTime) || !Number.isFinite(resultTime)) return refuse('invalid-time');
     if (event.inputEpoch !== undefined && event.inputEpoch !== this.inputEpoch) return refuse('stale-epoch');
     if (frameTime <= this.inputCutoffTime + EPSILON) return refuse('pre-pause-frame');
     if (frameTime > resultTime + EPSILON || resultTime > this.time + EPSILON) return refuse('future-frame');
+    // A valid input animates one swing even when it misses the contact window.
+    this.lastSwingTime = this.time;
+    if (this.state !== 'PITCHING' || this.pitch?.status !== 'PENDING') return refuse('pitch-resolved');
     const deadline = this.pitch.arrivalTime + this.config.hitWindow + this.config.inferenceGrace;
     if (resultTime > deadline + EPSILON || this.time > deadline + EPSILON) return refuse('late-result');
     const timeError = Math.abs(frameTime - this.pitch.arrivalTime);
     if (timeError > this.config.hitWindow + EPSILON || frameTime < this.pitch.startTime) return refuse('outside-window');
-    if (!aim || !['x', 'y', 'time'].every(key => Number.isFinite(aim[key]))) return refuse('invalid-aim');
-    if (aim.time <= this.inputCutoffTime + EPSILON) return refuse('pre-pause-aim');
-    if (aim.time > frameTime + EPSILON || frameTime - aim.time > this.config.aimMaxAge + EPSILON) return refuse('stale-aim');
-    if (aim.x < 0 || aim.x > 1 || aim.y < 0 || aim.y > 1) return refuse('aim-outside-zone');
+    const aim = this.aimPosition(frameTime);
     const position = pitchPosition(this.pitch, frameTime);
     const logicalBall = worldToLogical(position);
-    if (logicalBall.x < 0 || logicalBall.x > 1 || logicalBall.y < 0 || logicalBall.y > 1) return refuse('ball-outside-zone');
     const distance = Math.hypot(logicalBall.x - aim.x, logicalBall.y - aim.y);
     if (distance > this.config.collisionRadius + EPSILON) return refuse('outside-radius');
     const perfect = timeError <= this.config.perfectWindow + EPSILON && distance <= this.config.perfectRadius + EPSILON;
     this.pitch.status = 'HIT';
-    this.pitch.hit = makeHit(this.pitch, frameTime, perfect, aim);
+    // Judge the captured frame, but redirect from the ball currently on screen.
+    // Starting an outbound path in the past would teleport a delayed AI hit.
+    this.pitch.hit = makeHit(this.pitch, this.time, perfect, aim, frameTime - this.pitch.arrivalTime, this.config);
     this._phase('HIT', this.time, this.time + this.config.hitDuration);
-    this.lastOutcome = { accepted: true, reason: 'contact', pitchId: this.pitch.id, swingId: event.id, perfect, distance, timeError, frameTime, resultTime };
+    this.lastOutcome = { accepted: true, reason: 'contact', pitchId: this.pitch.id, swingId: event.id, perfect, distance, timeError, timingOffset: frameTime - this.pitch.arrivalTime, frameTime, resultTime };
     return this.lastOutcome;
   }
 

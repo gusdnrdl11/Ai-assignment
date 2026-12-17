@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { prepareModel } from '../scripts/prepare-model.mjs';
 import { verifyModel } from '../scripts/verify-model.mjs';
 import { sha256 } from '../scripts/model-files.mjs';
+import { resolveSwingLabel, classifierProbabilities } from '../src/ai/model.js';
 
 async function fixture(t) {
   const workspace = resolve('.');
@@ -56,4 +57,40 @@ test('invalid export paths fail before publishing a model version', async t => {
   const { source, output } = await fixture(t);
   await writeFile(resolve(source, 'model.json'), JSON.stringify({ weightsManifest: [{ paths: ['../outside.bin'] }] }));
   await assert.rejects(prepareModel(source, 'v1.3', output), /Unsafe model path/);
+});
+
+test('replacement accepts Swing/Others and a legacy three-class export without rewriting any source bytes', async t => {
+  for (const labels of [['Others', 'Swing'], ['Ready', 'Swing', 'Waiting']]) {
+    const { source, output } = await fixture(t);
+    const metadata = JSON.stringify({ packageName: '@teachablemachine/pose', labels });
+    await writeFile(resolve(source, 'metadata.json'), metadata);
+    const manifest = await prepareModel(source, 'v2.0', output);
+    assert.deepEqual(manifest.labels, labels);
+    assert.equal(await readFile(resolve(output, 'models/v2.0/metadata.json'), 'utf8'), metadata);
+    assert.equal(await readFile(resolve(source, 'metadata.json'), 'utf8'), metadata);
+  }
+});
+
+test('named Swing mapping handles metadata and probability arrays in different orders and case', () => {
+  for (const labels of [['Others', 'Swing'], ['Ready', 'swing', 'Waiting'], ['Swing', 'Others']]) {
+    const swingLabel = resolveSwingLabel(labels, 'swing');
+    const nonSwingLabels = labels.filter(name => name.toLowerCase() !== 'swing');
+    const predictions = [...labels].reverse().map(className => ({
+      className, probability: className.toLowerCase() === 'swing' ? 0.8 : 0.2 / nonSwingLabels.length,
+    }));
+    const result = classifierProbabilities(predictions, labels, swingLabel);
+    assert.equal(result.classifierValid, true);
+    assert.equal(result.swing, 0.8);
+    assert.equal(result.nonSwing, 0.2);
+  }
+});
+
+test('missing Swing, duplicate labels and invalid classifier outputs fail explicitly', () => {
+  assert.throws(() => resolveSwingLabel(['Ready', 'Others']), /Swing/);
+  assert.throws(() => resolveSwingLabel(['Swing', 'swing']), /클래스 이름/);
+  for (const predictions of [
+    [{ className: 'Others', probability: 1 }],
+    [{ className: 'Others', probability: 0 }, { className: 'Swing', probability: 0 }],
+    [{ className: 'Others', probability: 0.2 }, { className: 'Swing', probability: NaN }],
+  ]) assert.equal(classifierProbabilities(predictions, ['Swing', 'Others'], 'Swing').classifierValid, false);
 });

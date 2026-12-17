@@ -32,8 +32,8 @@
           <label>입력 영상 맞춤<select id="fit" disabled><option value="contain">contain · 전체 시야 / 비율 유지</option><option value="cover">cover · 중앙 자르기 / 팔 잘림 주의</option><option value="stretch">stretch · 전체 시야 / 비율 변형</option></select></label>
           <label class="checkbox"><input id="mirror" type="checkbox" disabled /> AI 입력 좌우 반전</label>
           <label>스윙 발생 확률<input id="swing-threshold" type="number" min="0.01" max="1" step="0.01" disabled /></label>
-          <label>해제: swing 확률 이하<input id="release-threshold" type="number" min="0" max="0.99" step="0.01" disabled /></label>
-          <label>연속 해제 프레임<input id="release-frames" type="number" min="1" step="1" disabled /></label>
+          <label>해제: Swing 확률 미만<input id="release-threshold" type="number" min="0" max="0.99" step="0.01" disabled /></label>
+          <label>연속 해제 유지 (ms)<input id="release-duration" type="number" min="0" step="10" disabled /></label>
           <label>최소 쿨다운 (ms)<input id="cooldown" type="number" min="0" step="10" disabled /></label>
         </div>
         <p id="settings-state" class="hint">이 페이지의 변경은 게임 설정 파일에 저장되지 않습니다.</p>
@@ -48,7 +48,7 @@
         <section class="panel" aria-labelledby="probabilities-title">
           <div class="section-heading"><h2 id="probabilities-title">3. 모델 원시 확률</h2><span class="badge">정확도 수치 아님</span></div>
           <div class="probability"><div><label for="swing-bar">swing</label><output id="swing-value">—</output></div><meter id="swing-bar" min="0" max="1" value="0"></meter></div>
-          <div class="probability"><div><label for="non-swing-bar">non_swing</label><output id="non-swing-value">—</output></div><meter id="non-swing-bar" min="0" max="1" value="0"></meter></div>
+          <div class="probability"><div><label for="non-swing-bar">Swing 이외 클래스 합계</label><output id="non-swing-value">—</output></div><meter id="non-swing-bar" min="0" max="1" value="0"></meter></div>
           <dl class="gate-metrics"><div><dt>스윙 이벤트 수</dt><dd id="event-count">0</dd></div><div><dt>게이트 상태</dt><dd id="gate-state">대기</dd></div><div><dt>최근 처리 이유</dt><dd id="gate-reason">—</dd></div></dl>
           <p class="hint">설정 또는 입력을 바꾸면 게이트와 이벤트 수를 초기화합니다. 정지 이미지는 한 프레임의 분류 비교용입니다.</p>
         </section>
@@ -64,7 +64,7 @@
 
       <section class="panel" aria-labelledby="model-title"><h2 id="model-title">현재 모델</h2><dl class="model-metrics"><div><dt>모델 / 버전</dt><dd id="model-version">준비 전</dd></div><div><dt>metadata 클래스 순서</dt><dd id="model-labels">—</dd></div><div><dt>분류기 경로</dt><dd id="model-path">—</dd></div><div><dt>PoseNet 경로</dt><dd id="pose-path">—</dd></div><div><dt>실행 백엔드</dt><dd id="backend">—</dd></div></dl></section>
 
-      <section class="interpretation" aria-labelledby="interpretation-title"><h2 id="interpretation-title">결과 읽는 법</h2><ol><li><strong>실제 스윙인데 swing 확률이 낮음:</strong> 원본과 모델 입력의 팔 잘림·반전·비율을 비교하고 같은 자세의 로컬 이미지와 확인하세요. 이 결과만으로 모델 정확도를 판단할 수는 없습니다.</li><li><strong>확률은 높은데 이벤트가 없음:</strong> 발생 기준, 해제 연속 프레임, 쿨다운과 최근 처리 이유를 확인하세요.</li><li><strong>이벤트는 있는데 게임에서 공이 맞지 않음:</strong> 게임은 입력 시각, 공의 타격 구간, 직전 조준 좌표의 유효성과 거리를 별도로 판정합니다. 이 페이지에는 투구·충돌 판정이 없습니다.</li></ol><p class="hint">브라우저 개발자 도구의 Console에서도 확률·처리 시간·이벤트 로그를 확인할 수 있습니다. 영상과 관절 좌표는 저장하거나 외부로 전송하지 않습니다.</p></section>
+      <section class="interpretation" aria-labelledby="interpretation-title"><h2 id="interpretation-title">결과 읽는 법</h2><ol><li><strong>실제 스윙인데 Swing 확률이 낮음:</strong> 원본과 모델 입력의 팔 잘림·반전·비율을 비교하고 같은 자세의 로컬 이미지와 확인하세요. 학습 영상의 크롭·반전 정보가 없으므로 전처리 일치를 단정할 수 없습니다.</li><li><strong>확률은 높은데 이벤트가 없음:</strong> 발생 기준, 연속 해제 유지 시간, 쿨다운과 최근 처리 이유를 확인하세요.</li><li><strong>이벤트는 있는데 게임에서 공이 맞지 않음:</strong> 게임은 촬영 시각, 공의 타격 구간과 자동 배트 위치의 거리를 별도로 판정합니다. 이 페이지에는 투구·충돌 판정이 없습니다.</li></ol><p class="hint">게임의 ?dev=1&amp;ai=1에서도 Console과 window.__swingDev.diagnostics로 실제 웹캠 입력을 점검할 수 있습니다. 영상과 관절 좌표는 저장하거나 외부로 전송하지 않습니다.</p></section>
     </main>
     <script type="module" src="/src/ai-test.js"></script>
   </body>

@@ -7,6 +7,7 @@ export class DiagnosticLogger {
     this.intervalMs = intervalMs;
     this.tag = tag;
     this.lastSample = -Infinity;
+    this.latest = null;
   }
 
   modelReady(model) {
@@ -16,19 +17,24 @@ export class DiagnosticLogger {
       labels: model.metadata?.labels || model.manifest?.labels,
       poseNetModel: model.manifest?.poseNetModel, preprocessing: model.preprocessing,
       backend: model.tf?.getBackend?.(), loadTiming: model.loadTiming,
+      swingLabel: model.swingLabel,
+      trainingPreprocessingVerified: false,
     });
   }
 
   sample(prediction, details = {}) {
     if (!this.enabled) return;
     const now = performance.now();
-    if (now - this.lastSample < this.intervalMs) return;
-    this.lastSample = now;
     const upperBodyConfidence = Object.fromEntries(['leftWrist', 'rightWrist', 'leftShoulder', 'rightShoulder'].map(part => [part, rounded(prediction.pose?.keypoints?.find(point => point.part === part)?.score)]));
-    console.info(`[THE SWING][${this.tag}:sample]`, {
+    this.latest = {
       swing: rounded(prediction.swing), nonSwing: rounded(prediction.nonSwing),
       ...prediction.diagnostics, upperBodyConfidence, ...details,
-    });
+      inferenceFps: Number.isFinite(details.frameIntervalMs) && details.frameIntervalMs > 0 ? rounded(1000 / details.frameIntervalMs) : null,
+      captureToResultMs: Number.isFinite(details.frameTime) && Number.isFinite(details.resultTime) ? rounded((details.resultTime - details.frameTime) * 1000) : null,
+    };
+    if (now - this.lastSample < this.intervalMs) return;
+    this.lastSample = now;
+    console.info(`[THE SWING][${this.tag}:sample]`, this.latest);
   }
 
   event(details) {

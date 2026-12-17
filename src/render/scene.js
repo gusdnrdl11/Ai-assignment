@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HIT_PLANE, logicalToWorld } from '../game/trajectory.js';
+import { HIT_PLANE, hitPosition, logicalToWorld, pitchPosition } from '../game/trajectory.js';
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const ease = (value) => { const t = clamp(value); return t * t * (3 - 2 * t); };
@@ -38,6 +38,7 @@ export class StadiumScene {
     this._field();
     this._robot();
     this._ball();
+    this._history();
     this._bat();
     this.resize({ width: this.width, height: this.height, zoneRect: { left: this.width * 0.55, top: this.height - 330, width: 300, height: 300 } });
     this.metrics = { meshes: 0, geometries: 0, materials: 0, ballMeshes: 1, disposed: false };
@@ -220,6 +221,106 @@ export class StadiumScene {
     const second = this._mesh(seamGeometry, seam, this.ball); second.rotation.y = -Math.PI / 3;
   }
 
+  _history() {
+    const settings = this.config.render?.history;
+    if (!settings) return;
+    if (!['duration', 'fadeDuration', 'opacity', 'trailLength', 'sampleInterval'].every(key => Number.isFinite(settings[key]))
+      || settings.duration <= 0 || settings.sampleInterval <= 0
+      || settings.fadeDuration < 0 || settings.fadeDuration > settings.duration
+      || settings.opacity < 0 || settings.opacity > 1
+      || !Number.isInteger(settings.trailLength) || settings.trailLength < 2) {
+      throw new RangeError('Invalid ball history settings');
+    }
+    const capacity = settings.trailLength;
+    const positions = new Float32Array(capacity * 3);
+    const colors = new Float32Array(capacity * 4);
+    const times = new Float64Array(capacity);
+    const geometry = this._geometry(new THREE.BufferGeometry());
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4).setUsage(THREE.DynamicDrawUsage));
+    geometry.setDrawRange(0, 0);
+    const trailMaterial = new THREE.LineBasicMaterial({ color: '#fff6dc', vertexColors: true, transparent: true, depthWrite: false, opacity: settings.opacity });
+    this.materials.add(trailMaterial);
+    const trail = new THREE.Line(geometry, trailMaterial);
+    // The buffer changes without new geometry allocation on each pitch.
+    trail.frustumCulled = false;
+    trail.visible = false;
+    this.scene.add(trail);
+    const radius = this.ball.children[0].geometry.parameters.radius;
+    const markerMaterial = new THREE.MeshBasicMaterial({ color: '#ffe4a0', transparent: true, depthWrite: false, depthTest: false, opacity: settings.opacity, side: THREE.DoubleSide });
+    this.materials.add(markerMaterial);
+    const marker = new THREE.Mesh(this._geometry(new THREE.RingGeometry(radius * 0.72, radius, 32)), markerMaterial);
+    marker.visible = false;
+    marker.renderOrder = 1;
+    this.scene.add(marker);
+    this.history = { settings, capacity, positions, colors, times, trail, marker, pitchId: null, count: 0, lastSampleTime: null, markerTime: null, markerKind: null };
+  }
+
+  _updateHistory(engine) {
+    const history = this.history;
+    if (!history) return;
+    const { settings, capacity, positions, colors, times, trail, marker } = history;
+    const pitch = engine.pitch;
+    if (pitch && pitch.id !== history.pitchId) {
+      history.pitchId = pitch.id;
+      history.count = 0;
+      history.lastSampleTime = null;
+      history.markerTime = null;
+      history.markerKind = null;
+      marker.visible = false;
+    }
+
+    if (pitch?.release && engine.time >= pitch.startTime) {
+      // Resample elapsed positions on the same path the engine renders. A slow
+      // frame cannot turn this into a prediction or an unbounded catch-up loop.
+      const firstTime = Math.max(pitch.startTime, engine.time - (capacity - 1) * settings.sampleInterval);
+      let sampleTime = Math.max(firstTime, history.lastSampleTime === null ? pitch.startTime : history.lastSampleTime + settings.sampleInterval);
+      for (let index = 0; index < capacity && sampleTime <= engine.time; index++, sampleTime += settings.sampleInterval) {
+        const position = pitch.hit && sampleTime >= pitch.hit.time ? hitPosition(pitch.hit, sampleTime) : pitchPosition(pitch, sampleTime);
+        if (history.count === capacity) {
+          positions.copyWithin(0, 3);
+          times.copyWithin(0, 1);
+          history.count--;
+        }
+        const offset = history.count++;
+        positions.set([position.x, position.y, position.z], offset * 3);
+        times[offset] = sampleTime;
+        history.lastSampleTime = sampleTime;
+      }
+      if (pitch.hit && history.markerKind !== 'contact') {
+        marker.position.set(pitch.hit.origin.x, pitch.hit.origin.y, pitch.hit.origin.z);
+        history.markerTime = pitch.hit.time;
+        history.markerKind = 'contact';
+      } else if (!pitch.hit && engine.time >= pitch.arrivalTime && history.markerKind === null) {
+        // Use the exact crossing, even when no render frame lands on arrival.
+        const position = pitchPosition(pitch, pitch.arrivalTime);
+        marker.position.set(position.x, position.y, position.z);
+        history.markerTime = pitch.arrivalTime;
+        history.markerKind = 'arrival';
+      }
+    }
+
+    const fade = time => {
+      const remaining = settings.duration - (engine.time - time);
+      return settings.fadeDuration > 0 ? clamp(remaining / settings.fadeDuration) : Number(remaining > 0);
+    };
+    let expired = 0;
+    while (expired < history.count && fade(times[expired]) === 0) expired++;
+    if (expired) {
+      positions.copyWithin(0, expired * 3);
+      times.copyWithin(0, expired);
+      history.count -= expired;
+    }
+    for (let index = 0; index < history.count; index++) colors.set([1, 1, 1, fade(times[index])], index * 4);
+    trail.geometry.setDrawRange(0, history.count);
+    trail.geometry.attributes.position.needsUpdate = true;
+    trail.geometry.attributes.color.needsUpdate = true;
+    trail.visible = history.count > 1;
+    marker.material.opacity = settings.opacity * (history.markerTime === null ? 0 : fade(history.markerTime));
+    marker.visible = marker.material.opacity > 0;
+    marker.quaternion.copy(this.camera.quaternion);
+  }
+
   _recover(progress) {
     const t = ease(progress);
     this._pose(1, 1);
@@ -288,6 +389,11 @@ export class StadiumScene {
     const point = aim.position ?? aim;
     const batPosition = logicalToWorld({ x: clamp(point.x ?? 0.5), y: clamp(point.y ?? 0.5) });
     this.bat.position.set(batPosition.x, batPosition.y, batPosition.z);
+    const swingDuration = this.config.render?.swingDuration;
+    const swingProgress = swingDuration > 0 ? (engine.time - engine.lastSwingTime) / swingDuration : Infinity;
+    const swing = swingProgress >= 0 && swingProgress < 1 ? Math.sin(swingProgress * Math.PI) * this.config.render.swingAngle : 0;
+    this.bat.rotation.set(0, -swing, -0.7 + swing);
+    this._updateHistory(engine);
     this.renderer.render(this.scene, this.camera);
   }
 
